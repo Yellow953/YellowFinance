@@ -40,10 +40,14 @@ abstract class AppConstants {
   static const List<String> expenseCategories = [
     'Food',
     'Transport',
-    'Misc',
+    'Fun',
+    'Fitness',
+    'Grooming',
+    'Telecom',
     'Investment',
     'Business',
     'Debt',
+    'Misc',
     'Other',
   ];
 

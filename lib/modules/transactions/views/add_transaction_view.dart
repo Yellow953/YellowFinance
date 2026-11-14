@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_text_styles.dart';
+import '../../../core/services/description_history_service.dart';
 import '../../../core/utils/safe_insets.dart';
 import '../../../core/utils/validators.dart';
 import '../../../shared/widgets/app_button.dart';
@@ -180,6 +181,33 @@ class _AddTransactionViewState extends State<AddTransactionView> {
                               color: AppColors.textMuted,
                               size: 20),
                         ),
+                        Obx(() {
+                          final suggestions = Get.find<DescriptionHistoryService>()
+                              .suggestionsFor(
+                            _controller.selectedType.value,
+                            _controller.selectedCategory.value,
+                          );
+                          if (suggestions.isEmpty) return const SizedBox.shrink();
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final s in suggestions)
+                                  _SuggestionChip(
+                                    label: s,
+                                    onTap: () => setState(() {
+                                      _descCtrl.text = s;
+                                      _descCtrl.selection =
+                                          TextSelection.collapsed(
+                                              offset: s.length);
+                                    }),
+                                  ),
+                              ],
+                            ),
+                          );
+                        }),
                         const SizedBox(height: 36),
 
                         Obx(() => AppButton(
@@ -202,6 +230,38 @@ class _AddTransactionViewState extends State<AddTransactionView> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Description suggestion chip ────────────────────────────────────────────
+
+class _SuggestionChip extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const _SuggestionChip({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
         ),
       ),
     );
@@ -311,10 +371,14 @@ class _CategoryGrid extends StatelessWidget {
   static const _expenseItems = [
     (label: 'Food', icon: Icons.restaurant_rounded),
     (label: 'Transport', icon: Icons.directions_car_rounded),
-    (label: 'Misc', icon: Icons.grid_view_rounded),
+    (label: 'Fun', icon: Icons.sports_esports_rounded),
+    (label: 'Fitness', icon: Icons.fitness_center_rounded),
+    (label: 'Grooming', icon: Icons.content_cut_rounded),
+    (label: 'Telecom', icon: Icons.smartphone_rounded),
     (label: 'Investment', icon: Icons.trending_up_rounded),
     (label: 'Business', icon: Icons.business_center_rounded),
     (label: 'Debt', icon: Icons.credit_card_rounded),
+    (label: 'Misc', icon: Icons.grid_view_rounded),
     (label: 'Other', icon: Icons.more_horiz_rounded),
   ];
 

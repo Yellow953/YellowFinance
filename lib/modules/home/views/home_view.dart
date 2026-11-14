@@ -674,10 +674,9 @@ class _AddButton extends StatelessWidget {
 
 // ── Budget alert ──────────────────────────────────────────────────────────
 
-/// Warns about the expense budget closest to (or past) its limit this month.
-///
-/// Silent below 80%: budgets are reviewed a few times a month, so Home only
-/// speaks up when one actually needs attention.
+/// Shows the expense budget closest to (or past) its limit this month, with a
+/// progress bar. Always visible when at least one budget exists; it turns
+/// yellow from 80% and red once the limit is exceeded.
 class _BudgetAlert extends StatelessWidget {
   const _BudgetAlert();
 
@@ -696,14 +695,13 @@ class _BudgetAlert extends StatelessWidget {
         month: DateTime.now(),
       );
       BudgetProgress? worst;
-      var worstRatio = 0.0;
-      var flagged = 0;
+      var worstRatio = -1.0;
+      var counted = 0;
       for (final p in progress) {
         final limit = p.budget.limitCents;
         if (limit <= 0) continue;
+        counted++;
         final ratio = p.actualCents / limit;
-        if (ratio < _threshold) continue;
-        flagged++;
         if (ratio > worstRatio) {
           worstRatio = ratio;
           worst = p;
@@ -712,6 +710,7 @@ class _BudgetAlert extends StatelessWidget {
       if (worst == null) return const SizedBox.shrink();
 
       final over = worst.actualCents > worst.budget.limitCents;
+      final warn = !over && worstRatio >= _threshold;
       final hide = authCtrl.hideBalances.value;
       final remaining = worst.budget.limitCents - worst.actualCents;
       final detail = hide
@@ -720,7 +719,12 @@ class _BudgetAlert extends StatelessWidget {
           ? '${Formatters.currency(-remaining)} over'
           : '${(worstRatio * 100).round()}% · '
                 '${Formatters.currency(remaining)} left';
-      final more = flagged > 1 ? '  +${flagged - 1} more' : '';
+      final more = counted > 1 ? '  +${counted - 1} more' : '';
+      final accent = over
+          ? AppColors.danger
+          : warn
+          ? AppColors.primary
+          : AppColors.success;
 
       return Padding(
         padding: const EdgeInsets.only(top: 12),
@@ -731,51 +735,76 @@ class _BudgetAlert extends StatelessWidget {
             decoration: BoxDecoration(
               color: over
                   ? AppColors.danger.withValues(alpha: 0.08)
-                  : AppColors.primary.withValues(alpha: 0.1),
+                  : warn
+                  ? AppColors.primary.withValues(alpha: 0.1)
+                  : AppColors.surface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: over
                     ? AppColors.danger.withValues(alpha: 0.3)
-                    : AppColors.primary.withValues(alpha: 0.4),
+                    : warn
+                    ? AppColors.primary.withValues(alpha: 0.4)
+                    : AppColors.border,
               ),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  over
-                      ? Icons.error_outline_rounded
-                      : Icons.warning_amber_rounded,
-                  size: 18,
-                  color: over ? AppColors.danger : AppColors.textPrimary,
+                Row(
+                  children: [
+                    Icon(
+                      over
+                          ? Icons.error_outline_rounded
+                          : warn
+                          ? Icons.warning_amber_rounded
+                          : Icons.pie_chart_outline_rounded,
+                      size: 18,
+                      color: over ? AppColors.danger : AppColors.textPrimary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '${worst.budget.label} ',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            TextSpan(text: detail),
+                            TextSpan(
+                              text: more,
+                              style: const TextStyle(
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: AppColors.textMuted,
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: '${worst.budget.label} ',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        TextSpan(text: detail),
-                        TextSpan(
-                          text: more,
-                          style: const TextStyle(color: AppColors.textMuted),
-                        ),
-                      ],
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textPrimary,
-                    ),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: LinearProgressIndicator(
+                    value: worstRatio.clamp(0.0, 1.0),
+                    minHeight: 6,
+                    backgroundColor: AppColors.border,
+                    valueColor: AlwaysStoppedAnimation<Color>(accent),
                   ),
-                ),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 18,
-                  color: AppColors.textMuted,
                 ),
               ],
             ),

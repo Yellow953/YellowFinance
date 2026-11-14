@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/mixins/auth_scoped_controller.dart';
 import '../../../core/services/connectivity_service.dart';
+import '../../../core/services/description_history_service.dart';
 import '../../../core/services/sync_service.dart';
 import '../../../core/utils/app_snackbar.dart';
 import '../../../data/models/transaction_model.dart';
@@ -346,6 +347,12 @@ class TransactionController extends GetxController with AuthScopedController {
         _insertByDate(txn);
         _applyTotalsDelta(txn, add: true);
       }
+
+      Get.find<DescriptionHistoryService>().remember(
+        type: txn.type,
+        category: txn.category,
+        description: description,
+      );
 
       Get.back();
       AppSnackbar.saved('Transaction added');

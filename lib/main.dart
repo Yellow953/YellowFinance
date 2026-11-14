@@ -12,6 +12,7 @@ import 'core/constants/app_colors.dart';
 import 'core/services/app_lock_service.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/connectivity_service.dart';
+import 'core/services/description_history_service.dart';
 import 'core/services/home_category_filter_service.dart';
 import 'core/services/home_widget_service.dart';
 import 'core/services/notification_service.dart';
@@ -73,6 +74,8 @@ Future<void> main() async {
   // Home category settings — awaited so HomeController never reads an
   // unloaded (i.e. "nothing excluded") filter on the first frame.
   await Get.putAsync(() => HomeCategoryFilterService().init(), permanent: true);
+  // Description suggestions — device-wide, not tied to an account.
+  await Get.putAsync(() => DescriptionHistoryService().init(), permanent: true);
   // Biometric lock — awaited so the very first frame already carries the lock
   // screen when it's enabled, rather than flashing the app behind it.
   await Get.putAsync(() => AppLockService().init(), permanent: true);

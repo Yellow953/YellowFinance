@@ -7,6 +7,7 @@ import '../../../core/services/auth_service.dart';
 import '../../../core/services/home_category_filter_service.dart';
 import '../../../core/services/nofap_notification_service.dart';
 import '../../../core/services/sport_reminder_service.dart';
+import '../../../core/services/sport_streak_service.dart';
 import '../../../core/services/sync_service.dart';
 import '../../../core/services/user_prefs.dart';
 import '../../../data/models/user_model.dart';
@@ -47,6 +48,7 @@ class AuthController extends GetxController {
       await NofapNotificationService.cancelAll();
       await SportReminderService.cancelAll();
       Get.find<HomeCategoryFilterService>().clear();
+      await Get.find<SportStreakService>().reload();
       hideBalances.value = false;
       return;
     }
@@ -54,6 +56,10 @@ class AuthController extends GetxController {
     await UserPrefs.migrateLegacyKeys();
     await Get.find<HomeCategoryFilterService>().reload();
     await _loadHidePreference();
+    final streak = Get.find<SportStreakService>();
+    await streak.reload();
+    // Drops reminders scheduled before the streak was switched off.
+    if (!streak.enabled.value) await SportReminderService.cancelAll();
     // Reminders were cancelled on the previous sign-out; put this account's
     // back if it has them switched on.
     await NofapNotificationService.rescheduleIfEnabled();

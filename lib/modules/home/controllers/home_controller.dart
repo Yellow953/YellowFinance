@@ -6,6 +6,7 @@ import '../../../core/mixins/auth_scoped_controller.dart';
 import '../../../core/services/home_category_filter_service.dart';
 import '../../../core/services/pending_launch.dart';
 import '../../../core/services/sport_reminder_service.dart';
+import '../../../core/services/sport_streak_service.dart';
 import '../../../data/models/sport_record_model.dart';
 import '../../../data/models/todo_model.dart';
 import '../../../data/models/transaction_model.dart';
@@ -41,6 +42,9 @@ class HomeController extends GetxController with AuthScopedController {
   StreamSubscription<List<TransactionModel>>? _txnSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _sportSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _todoSub;
+  Worker? _streakWorker;
+
+  SportStreakService get _streak => Get.find<SportStreakService>();
 
   HomeController({
     required TransactionRepository txnRepo,
@@ -55,7 +59,22 @@ class HomeController extends GetxController with AuthScopedController {
     // Re-derive as soon as the category settings change in Profile.
     ever(_categoryFilter.excludedIncome, (_) => _applyCategoryFilter());
     ever(_categoryFilter.excludedExpense, (_) => _applyCategoryFilter());
+    // Start or stop the sports listener as the switch in Settings changes.
+    _streakWorker = ever(_streak.enabled, (bool on) {
+      if (on) {
+        _subscribeToSports();
+      } else {
+        _stopSports();
+        SportReminderService.cancelAll();
+      }
+    });
     bindToAuth();
+  }
+
+  @override
+  void onClose() {
+    _streakWorker?.dispose();
+    super.onClose();
   }
 
   @override
@@ -68,20 +87,17 @@ class HomeController extends GetxController with AuthScopedController {
   @override
   void onUserUnbound() {
     _txnSub?.cancel();
-    _sportSub?.cancel();
+    _stopSports();
     _todoSub?.cancel();
     _txnSub = null;
-    _sportSub = null;
     _todoSub = null;
     transactions.clear();
     visibleTransactions.clear();
-    sportRecords.clear();
     openTodos.clear();
     totalBalanceCents.value = 0;
     totalIncomeCents.value = 0;
     totalExpenseCents.value = 0;
     todaySpentCents.value = 0;
-    sportStreakDays.value = 0;
     isLoading.value = false;
   }
 
@@ -137,9 +153,19 @@ class HomeController extends GetxController with AuthScopedController {
     todaySpentCents.value = today;
   }
 
+  void _stopSports() {
+    _sportSub?.cancel();
+    _sportSub = null;
+    sportRecords.clear();
+    sportStreakDays.value = 0;
+    _sportLoggedToday = false;
+  }
+
+  /// Only listens while the streak is on — it is the sole use of these records.
   void _subscribeToSports() {
     final uid = boundUid;
-    if (uid == null) return;
+    if (uid == null || !_streak.enabled.value) return;
+    _sportSub?.cancel();
     _sportSub = FirebaseFirestore.instance
         .collection(AppConstants.colUsers)
         .doc(uid)

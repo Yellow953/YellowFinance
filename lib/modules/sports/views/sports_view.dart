@@ -4,6 +4,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_text_styles.dart';
 import '../../../core/services/connectivity_service.dart';
+import '../../../core/services/sport_streak_service.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/safe_insets.dart';
 import '../../../data/models/sport_record_model.dart';
@@ -151,7 +152,8 @@ class _SportsViewState extends State<SportsView> {
                             onToggle: ctrl.toggleAllUsers,
                           ),
                           const Spacer(),
-                          if (!ctrl.showAllUsers.value)
+                          if (!ctrl.showAllUsers.value &&
+                              Get.find<SportStreakService>().enabled.value)
                             _SportStreakBadge(days: ctrl.streakDays.value),
                         ],
                       )),

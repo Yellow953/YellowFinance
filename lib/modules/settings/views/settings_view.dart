@@ -7,6 +7,7 @@ import '../../../core/services/app_lock_service.dart';
 import '../../../core/services/home_category_filter_service.dart';
 import '../../../core/services/nofap_notification_service.dart';
 import '../../../core/services/sport_reminder_service.dart';
+import '../../../core/services/sport_streak_service.dart';
 import '../../../core/utils/app_snackbar.dart';
 import '../../../core/utils/safe_insets.dart';
 import '../../../modules/home/controllers/home_controller.dart';
@@ -443,6 +444,8 @@ class _SportReminderSection extends StatefulWidget {
 }
 
 class _SportReminderSectionState extends State<_SportReminderSection> {
+  final _streak = Get.find<SportStreakService>();
+
   bool _enabled = false;
   int _hour = 23;
   int _minute = 0;
@@ -562,98 +565,124 @@ class _SportReminderSectionState extends State<_SportReminderSection> {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppColors.border),
           ),
-          child: Column(
+          child: Obx(() => Column(
             children: [
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: AppColors.dark,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Center(
-                        child: Text('🏃', style: TextStyle(fontSize: 18)),
-                      ),
+              // Its own Material, or the card's background hides the splash.
+              Material(
+                type: MaterialType.transparency,
+                child: SwitchListTile.adaptive(
+                  value: _streak.enabled.value,
+                  onChanged: _streak.setEnabled,
+                  activeThumbColor: AppColors.primary,
+                  activeTrackColor: AppColors.primary.withValues(alpha: 0.4),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  title: const Text(
+                    'Sport Streak',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
                     ),
-                    const SizedBox(width: 14),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                  ),
+                  subtitle: const Text(
+                    'Count consecutive days, for challenges',
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                  ),
+                ),
+              ),
+              if (_streak.enabled.value) ...[
+                Divider(height: 1, color: AppColors.border),
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: AppColors.dark,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Center(
+                          child: Text('🏃', style: TextStyle(fontSize: 18)),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Sport Streak Reminder',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Nudge to log your entry when your streak is at risk',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch.adaptive(
+                        value: _enabled,
+                        onChanged: _toggle,
+                        activeThumbColor: AppColors.primary,
+                        activeTrackColor:
+                            AppColors.primary.withValues(alpha: 0.4),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_enabled) ...[
+                  Divider(height: 1, color: AppColors.border),
+                  InkWell(
+                    onTap: _pickTime,
+                    borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(16)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 14),
+                      child: Row(
                         children: [
-                          Text(
-                            'Sport Streak Reminder',
+                          const Icon(Icons.access_time_rounded,
+                              size: 18, color: AppColors.textMuted),
+                          const SizedBox(width: 10),
+                          const Text(
+                            'Reminder time',
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: 13,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            _timeLabel(),
+                            style: const TextStyle(
+                              fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
                             ),
                           ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Nudge to log your entry when your streak is at risk',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textMuted,
-                            ),
-                          ),
+                          const SizedBox(width: 6),
+                          const Icon(Icons.chevron_right_rounded,
+                              size: 16, color: AppColors.textMuted),
                         ],
                       ),
                     ),
-                    Switch.adaptive(
-                      value: _enabled,
-                      onChanged: _toggle,
-                      activeThumbColor: AppColors.primary,
-                      activeTrackColor:
-                          AppColors.primary.withValues(alpha: 0.4),
-                    ),
-                  ],
-                ),
-              ),
-              if (_enabled) ...[
-                Divider(height: 1, color: AppColors.border),
-                InkWell(
-                  onTap: _pickTime,
-                  borderRadius: const BorderRadius.vertical(
-                      bottom: Radius.circular(16)),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 14),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.access_time_rounded,
-                            size: 18, color: AppColors.textMuted),
-                        const SizedBox(width: 10),
-                        const Text(
-                          'Reminder time',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          _timeLabel(),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        const Icon(Icons.chevron_right_rounded,
-                            size: 16, color: AppColors.textMuted),
-                      ],
-                    ),
                   ),
-                ),
+                ],
               ],
             ],
-          ),
+          )),
         ),
       ],
     );

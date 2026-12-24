@@ -16,6 +16,7 @@ import 'core/services/description_history_service.dart';
 import 'core/services/home_category_filter_service.dart';
 import 'core/services/home_widget_service.dart';
 import 'core/services/notification_service.dart';
+import 'core/services/sport_streak_service.dart';
 import 'core/services/sync_service.dart';
 import 'core/services/user_prefs.dart';
 import 'core/theme/app_theme.dart';
@@ -74,6 +75,8 @@ Future<void> main() async {
   // Home category settings — awaited so HomeController never reads an
   // unloaded (i.e. "nothing excluded") filter on the first frame.
   await Get.putAsync(() => HomeCategoryFilterService().init(), permanent: true);
+  // Sport streak switch — read by HomeController before it subscribes.
+  await Get.putAsync(() => SportStreakService().init(), permanent: true);
   // Description suggestions — device-wide, not tied to an account.
   await Get.putAsync(() => DescriptionHistoryService().init(), permanent: true);
   // Biometric lock — awaited so the very first frame already carries the lock

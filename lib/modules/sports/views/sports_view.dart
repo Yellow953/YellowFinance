@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../shared/widgets/motion.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_text_styles.dart';
@@ -9,6 +12,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/utils/safe_insets.dart';
 import '../../../data/models/sport_record_model.dart';
 import '../../../shared/widgets/app_bottom_sheet.dart';
+import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/sync_dot.dart';
 import '../controllers/sport_controller.dart';
@@ -35,6 +39,14 @@ class _SportsViewState extends State<SportsView> {
         if (mounted) _showAddSheet(context, _ctrl);
       });
     }
+  }
+
+  @override
+  void dispose() {
+    // The controller outlives this screen; the next visit starts fresh.
+    // Deferred, as state can't change while the tree is being torn down.
+    scheduleMicrotask(_ctrl.resetView);
+    super.dispose();
   }
 
   @override
@@ -153,6 +165,7 @@ class _SportsViewState extends State<SportsView> {
                           ),
                           const Spacer(),
                           if (!ctrl.showAllUsers.value &&
+                              !ctrl.isLoading.value &&
                               Get.find<SportStreakService>().enabled.value)
                             _SportStreakBadge(days: ctrl.streakDays.value),
                         ],
@@ -472,9 +485,8 @@ class _SportDayGroup extends StatelessWidget {
     required this.canDelete,
   });
 
-  Widget _buildTileContent(SportRecordModel record, {Key? key}) {
+  Widget _buildTileContent(SportRecordModel record) {
     return Padding(
-      key: key,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [
@@ -558,6 +570,19 @@ class _SportDayGroup extends StatelessWidget {
         ),
       );
 
+  /// One row as its own card, the shape every swipeable list shares.
+  Widget _card(Widget child, {Key? key}) => Container(
+        key: key,
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: child,
+      );
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -573,55 +598,19 @@ class _SportDayGroup extends StatelessWidget {
             ),
           ),
         ),
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            children: [
-              for (var i = 0; i < records.length; i++) ...[
-                if (canDelete(records[i]))
-                  Dismissible(
-                    key: Key(records[i].id),
-                    direction: DismissDirection.endToStart,
-                    background: Container(
-                      alignment: Alignment.centerRight,
-                      decoration: BoxDecoration(
-                        color: AppColors.danger,
-                        borderRadius: BorderRadius.only(
-                          topLeft: i == 0
-                              ? const Radius.circular(12)
-                              : Radius.zero,
-                          topRight: i == 0
-                              ? const Radius.circular(12)
-                              : Radius.zero,
-                          bottomLeft: i == records.length - 1
-                              ? const Radius.circular(12)
-                              : Radius.zero,
-                          bottomRight: i == records.length - 1
-                              ? const Radius.circular(12)
-                              : Radius.zero,
-                        ),
-                      ),
-                      padding: const EdgeInsets.only(right: 20),
-                      child: const Icon(Icons.delete_outline_rounded,
-                          color: AppColors.surface),
-                    ),
-                    confirmDismiss: (_) => _confirmDelete(context),
-                    onDismissed: (_) => onDelete(records[i].id),
-                    child: _buildTileContent(records[i]),
-                  )
-                else
-                  _buildTileContent(records[i], key: Key('no-del-${records[i].id}')),
-                if (i < records.length - 1)
-                  const Divider(height: 1, indent: 16, endIndent: 16),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
+        for (var i = 0; i < records.length; i++)
+          if (canDelete(records[i]))
+            SwipeToDelete(
+              itemKey: Key(records[i].id),
+              margin: const EdgeInsets.only(bottom: 10),
+              confirm: () => _confirmDelete(context),
+              onDelete: () => onDelete(records[i].id),
+              child: _card(_buildTileContent(records[i])),
+            )
+          else
+            _card(_buildTileContent(records[i]),
+                key: Key('no-del-${records[i].id}')),
+        const SizedBox(height: 6),
       ],
     );
   }
@@ -710,34 +699,55 @@ class _SportStreakBadge extends StatelessWidget {
   final int days;
   const _SportStreakBadge({required this.days});
 
+  static bool _isMilestone(int d) =>
+      d == 7 || d == 30 || d == 50 || (d > 0 && d % 100 == 0);
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: days > 0
-            ? AppColors.primary.withValues(alpha: 0.15)
-            : Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.local_fire_department_rounded,
-            size: 14,
-            color: days > 0 ? AppColors.primary : AppColors.textMuted,
-          ),
-          const SizedBox(width: 5),
-          Text(
-            days == 0 ? 'No streak' : '$days day streak',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+    // Only a genuine one-day step counts: records loading in also raises the
+    // number, and that isn't an achievement.
+    return CelebrateOn<int>(
+      value: days,
+      when: (before, after) => after == before + 1 && _isMilestone(after),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: days > 0
+              ? AppColors.primary.withValues(alpha: 0.15)
+              : Colors.white.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.local_fire_department_rounded,
+              size: 14,
               color: days > 0 ? AppColors.primary : AppColors.textMuted,
             ),
-          ),
-        ],
+            const SizedBox(width: 5),
+            AnimatedSwitcher(
+              duration: motion(context, const Duration(milliseconds: 450)),
+              switchInCurve: Curves.easeOutBack,
+            // Only the new number: two solid ones would overlap.
+            layoutBuilder: (current, _) => current!,
+              transitionBuilder: (child, anim) => SlideTransition(
+                position: Tween(begin: const Offset(0, 0.8), end: Offset.zero)
+                    .animate(anim),
+                child: child,
+              ),
+              child: Text(
+                key: ValueKey(days),
+                days == 0 ? 'No streak' : '$days day streak',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: days > 0 ? AppColors.primary : AppColors.textMuted,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -803,6 +813,7 @@ class _AddRecordSheetState extends State<_AddRecordSheet> {
   DateTime _date = DateTime.now();
   String _category = AppConstants.sportCategories.first;
   bool _saving = false;
+  bool _saved = false;
 
   @override
   void dispose() {
@@ -832,12 +843,22 @@ class _AddRecordSheetState extends State<_AddRecordSheet> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    await widget.controller.addRecord(
+    final ok = await widget.controller.addRecord(
       date: _date,
       category: _category,
       description: _descCtrl.text,
     );
-    if (mounted) Navigator.pop(context);
+    if (!ok) {
+      if (mounted) Navigator.pop(context);
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _saved = true);
+    await successBeat(context);
+    // The user may have dismissed the sheet in the meantime.
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      Navigator.pop(context);
+    }
   }
 
   bool _isYesterday(DateTime d) {
@@ -978,35 +999,12 @@ class _AddRecordSheetState extends State<_AddRecordSheet> {
             const SizedBox(height: 20),
 
             // Save button
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _saving ? null : _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.dark,
-                  foregroundColor: AppColors.surface,
-                  disabledBackgroundColor: AppColors.border,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  elevation: 0,
-                ),
-                child: _saving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.surface,
-                        ),
-                      )
-                    : const Text(
-                        'Add Record',
-                        style: TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w700),
-                      ),
-              ),
+            AppButton(
+              label: 'Add Record',
+              backgroundColor: AppColors.dark,
+              isLoading: _saving,
+              isSuccess: _saved,
+              onPressed: _save,
             ),
           ],
         ),

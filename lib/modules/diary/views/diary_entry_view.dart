@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../shared/widgets/motion.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/speech_service.dart';
@@ -38,6 +39,7 @@ class _DiaryEntryViewState extends State<DiaryEntryView> {
   bool _hasVoice = false;
   bool _dirty = false;
   bool _saving = false;
+  bool _saved = false;
 
   Worker? _speechError;
 
@@ -147,7 +149,16 @@ class _DiaryEntryViewState extends State<DiaryEntryView> {
     // Navigator.pop, not Get.back: the controller shows a snackbar on success,
     // and Get.back() would pop that instead of this route — leaving the editor
     // open and every further tap writing another entry.
-    if (mounted) Navigator.pop(context);
+    if (!mounted) return;
+    setState(() {
+      _saved = true;
+      // Nothing left to lose, so backing out now shouldn't ask.
+      _dirty = false;
+    });
+    await successBeat(context);
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      Navigator.pop(context);
+    }
   }
 
   /// Intercepts back with unsaved work rather than silently dropping it.
@@ -226,6 +237,7 @@ class _DiaryEntryViewState extends State<DiaryEntryView> {
               _EditorHeader(
                 isEdit: _isEdit,
                 saving: _saving,
+                saved: _saved,
                 onBack: () async {
                   final leave = await _confirmLeave();
                   if (leave && context.mounted) Navigator.pop(context);
@@ -358,12 +370,14 @@ class _DiaryEntryViewState extends State<DiaryEntryView> {
 class _EditorHeader extends StatelessWidget {
   final bool isEdit;
   final bool saving;
+  final bool saved;
   final VoidCallback onBack;
   final VoidCallback? onSave;
 
   const _EditorHeader({
     required this.isEdit,
     required this.saving,
+    required this.saved,
     required this.onBack,
     required this.onSave,
   });
@@ -400,25 +414,37 @@ class _EditorHeader extends StatelessWidget {
               ),
             ),
           ),
-          GestureDetector(
+          Pressable(
             onTap: onSave,
-            child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            child: AnimatedContainer(
+              duration: motion(context, const Duration(milliseconds: 250)),
+              curve: Curves.easeOutCubic,
+              height: 36,
+              width: saved ? 36 : 80,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: saving
-                    ? AppColors.primary.withValues(alpha: 0.5)
-                    : AppColors.primary,
+                color: saved
+                    ? AppColors.success
+                    : saving
+                        ? AppColors.primary.withValues(alpha: 0.5)
+                        : AppColors.primary,
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: Text(
-                saving ? 'Saving…' : 'Save',
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.dark,
-                ),
-              ),
+              child: saved
+                  ? const CustomPaint(
+                      size: Size.square(22),
+                      painter: CheckPainter(1),
+                    )
+                  : Text(
+                      saving ? 'Saving…' : 'Save',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.dark,
+                      ),
+                    ),
             ),
           ),
         ],

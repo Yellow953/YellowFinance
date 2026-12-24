@@ -148,12 +148,24 @@ class TodoController extends GetxController with AuthScopedController {
     }
   }
 
+  /// Returns filters and the calendar to how a new visit shows them.
+  void resetView() {
+    final now = DateTime.now();
+    filter.value = 'All';
+    viewMode.value = 'list';
+    focusedMonth.value = DateTime(now.year, now.month);
+    selectedDay.value = DateTime(now.year, now.month, now.day);
+  }
+
   // ── Filtered list ─────────────────────────────────────────────────────────
 
-  List<TodoModel> get filteredTodos {
+  List<TodoModel> get filteredTodos => todosFor(filter.value);
+
+  /// The tasks listed under the [name] filter.
+  List<TodoModel> todosFor(String name) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    switch (filter.value) {
+    switch (name) {
       case 'Today':
         return todos.where((t) {
           if (t.isCompleted) return false;
@@ -218,15 +230,15 @@ class TodoController extends GetxController with AuthScopedController {
   // ever awaited on the network — offline a Firestore write future never
   // completes, so awaiting one would hang the UI indefinitely.
 
-  Future<void> addTodo({
+  Future<bool> addTodo({
     required String title,
     String note = '',
     DateTime? dueDate,
     Recurrence recurrence = Recurrence.none,
   }) async {
     final uid = _uid;
-    if (uid == null) return;
-    if (title.trim().isEmpty) return;
+    if (uid == null) return false;
+    if (title.trim().isEmpty) return false;
 
     isSaving.value = true;
     try {
@@ -247,14 +259,16 @@ class TodoController extends GetxController with AuthScopedController {
       // Schedule the phone notification before the write is issued — the alarm
       // is local, so a task added offline still fires on time.
       await NotificationService.schedule(todo);
-      AppSnackbar.saved('Task added');
+      AppSnackbar.savedAfterForm('Task added');
       _sync.enqueue(
         () => ref.set(todo.toFirestore()),
         label: 'task',
         onError: () => todos.removeWhere((t) => t.id == ref.id),
       );
+      return true;
     } catch (_) {
       AppSnackbar.error('Could not save task.');
+      return false;
     } finally {
       isSaving.value = false;
     }
@@ -347,7 +361,7 @@ class TodoController extends GetxController with AuthScopedController {
       await NotificationService.schedule(updated);
     }
 
-    AppSnackbar.saved('Task updated');
+    AppSnackbar.savedAfterForm('Task updated');
     isSaving.value = false;
     _sync.enqueue(
       () => _col(uid).doc(id).update({

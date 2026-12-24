@@ -216,6 +216,14 @@ class SportController extends GetxController with AuthScopedController {
     return !next.isAfter(DateTime(now.year, now.month));
   }
 
+  /// Returns to this month's own records, as a new visit shows them.
+  void resetView() {
+    final now = DateTime.now();
+    showAllUsers.value = false;
+    selectedMonth.value = DateTime(now.year, now.month);
+    filterCategory.value = 'All';
+  }
+
   // ── Toggle ────────────────────────────────────────────────────────────────
 
   void toggleAllUsers() => showAllUsers.value = !showAllUsers.value;
@@ -228,14 +236,14 @@ class SportController extends GetxController with AuthScopedController {
 
   // ── CRUD ──────────────────────────────────────────────────────────────────
 
-  Future<void> addRecord({
+  Future<bool> addRecord({
     required DateTime date,
     required String category,
     required String description,
   }) async {
     final uid = _uid;
-    if (uid == null) return;
-    if (description.trim().isEmpty && category.isEmpty) return;
+    if (uid == null) return false;
+    if (description.trim().isEmpty && category.isEmpty) return false;
 
     isSaving.value = true;
     try {
@@ -263,14 +271,16 @@ class SportController extends GetxController with AuthScopedController {
         record.toAllSportsFirestore(uid: uid, displayName: _displayName),
       );
 
-      AppSnackbar.saved('Record added');
+      AppSnackbar.savedAfterForm('Record added');
       _sync.enqueue(
         batch.commit,
         label: 'sport record',
         onError: () => records.removeWhere((r) => r.id == ref.id),
       );
+      return true;
     } catch (_) {
       AppSnackbar.error('Could not save record.');
+      return false;
     } finally {
       isSaving.value = false;
     }

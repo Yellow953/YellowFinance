@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../shared/widgets/motion.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_text_styles.dart';
@@ -432,21 +433,10 @@ class _EntryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Dismissible(
-      key: ValueKey(entry.id),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        alignment: Alignment.centerRight,
-        margin: const EdgeInsets.only(bottom: 10),
-        decoration: BoxDecoration(
-          color: AppColors.danger,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        padding: const EdgeInsets.only(right: 20),
-        child: const Icon(Icons.delete_outline_rounded,
-            color: AppColors.surface),
-      ),
-      confirmDismiss: (_) => Get.dialog<bool>(
+    return SwipeToDelete(
+      itemKey: ValueKey(entry.id),
+      margin: const EdgeInsets.only(bottom: 10),
+      confirm: () => Get.dialog<bool>(
         AlertDialog(
           title: const Text('Delete entry?'),
           content: const Text('This action cannot be undone.'),
@@ -463,8 +453,8 @@ class _EntryCard extends StatelessWidget {
           ],
         ),
       ),
-      onDismissed: (_) => onDelete(),
-      child: GestureDetector(
+      onDelete: () => onDelete(),
+      child: Pressable(
         onTap: onTap,
         child: Container(
           margin: const EdgeInsets.only(bottom: 10),

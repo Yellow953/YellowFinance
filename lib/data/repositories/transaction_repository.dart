@@ -171,6 +171,15 @@ class TransactionRepository {
         .set(txn.toFirestore());
   }
 
+  /// Overwrites the fields of an existing transaction. Queues offline like
+  /// [writeTransaction]; fails rather than recreating a deleted one.
+  Future<void> updateTransaction(String uid, TransactionModel txn) {
+    return _firestore
+        .transactionsCollection(uid)
+        .doc(txn.id)
+        .update(txn.toFirestore());
+  }
+
   /// Deletes a transaction by ID.
   Future<void> deleteTransaction(String uid, String txnId) async {
     await _firestore.transactionsCollection(uid).doc(txnId).delete();

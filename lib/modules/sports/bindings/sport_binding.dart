@@ -5,6 +5,9 @@ import '../controllers/sport_controller.dart';
 class SportBinding extends Bindings {
   @override
   void dependencies() {
-    Get.put<SportController>(SportController());
+    // Permanent: records load once, so later visits show them at once.
+    if (!Get.isRegistered<SportController>()) {
+      Get.put(SportController(), permanent: true);
+    }
   }
 }

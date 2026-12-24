@@ -5,6 +5,11 @@ import '../controllers/todo_controller.dart';
 class TodoBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<TodoController>(() => TodoController());
+    // Permanent: closing this controller cancels every task reminder, so it
+    // must not be disposed with a screen. Sign-out is handled by the
+    // controller's own auth binding.
+    if (!Get.isRegistered<TodoController>()) {
+      Get.put(TodoController(), permanent: true);
+    }
   }
 }

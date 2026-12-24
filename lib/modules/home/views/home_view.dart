@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../../core/services/user_prefs.dart';
+import '../../../shared/widgets/motion.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_text_styles.dart';
@@ -256,6 +258,10 @@ class _HomeViewState extends State<HomeView> {
                                   TransactionTile(
                                     transaction: g.txns[i],
                                     hideAmount: hide,
+                                    onTap: () => Get.toNamed(
+                                      AppRoutes.ADD_TRANSACTION,
+                                      arguments: g.txns[i],
+                                    ),
                                   ),
                                   if (i < g.txns.length - 1)
                                     const Divider(
@@ -454,13 +460,17 @@ class _HeroAmount extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(
-            hidden ? '••••••' : Formatters.currency(amount),
-            style: const TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w700,
-              color: AppColors.surface,
-              letterSpacing: -1,
+          child: RollingAmount(
+            cents: amount,
+            memoryKey: UserPrefs.keyFor('home_$label'),
+            builder: (_, value) => Text(
+              hidden ? '••••••' : Formatters.currency(value),
+              style: const TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w700,
+                color: AppColors.surface,
+                letterSpacing: -1,
+              ),
             ),
           ),
         ),
@@ -511,10 +521,9 @@ class _PrivacyToggle extends StatelessWidget {
             children: [
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
-                transitionBuilder: (child, anim) => ScaleTransition(
-                  scale: anim,
-                  child: FadeTransition(opacity: anim, child: child),
-                ),
+                layoutBuilder: (current, _) => current!,
+                transitionBuilder: (child, anim) =>
+                    ScaleTransition(scale: anim, child: child),
                 child: Icon(
                   hidden
                       ? Icons.visibility_off_rounded
@@ -584,14 +593,18 @@ class _StatPill extends StatelessWidget {
                 Text(label,
                     style: const TextStyle(
                         fontSize: 10, color: AppColors.textMuted)),
-                Text(
-                  hidden ? '••••' : Formatters.currency(amount),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.surface,
+                RollingAmount(
+                  cents: amount,
+                  memoryKey: UserPrefs.keyFor('home_$label'),
+                  builder: (_, value) => Text(
+                    hidden ? '••••' : Formatters.currency(value),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.surface,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
@@ -660,9 +673,8 @@ class _AddButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
       child: Container(
         height: 72,
         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -760,7 +772,7 @@ class _BudgetAlert extends StatelessWidget {
 
       return Padding(
         padding: const EdgeInsets.only(top: 12),
-        child: GestureDetector(
+        child: Pressable(
           onTap: () => Get.toNamed(AppRoutes.BUDGETS),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -829,14 +841,11 @@ class _BudgetAlert extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: LinearProgressIndicator(
-                    value: worstRatio.clamp(0.0, 1.0),
-                    minHeight: 6,
-                    backgroundColor: AppColors.border,
-                    valueColor: AlwaysStoppedAnimation<Color>(accent),
-                  ),
+                AnimatedBar(
+                  ratio: worstRatio,
+                  color: accent,
+                  background: AppColors.border,
+                  height: 6,
                 ),
               ],
             ),
@@ -966,9 +975,8 @@ class _TaskRow extends StatelessWidget {
           : Formatters.dateDayMonth(d);
     }
 
-    return GestureDetector(
+    return Pressable(
       onTap: () => Get.offNamed(AppRoutes.TODOS),
-      behavior: HitTestBehavior.opaque,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
@@ -1190,9 +1198,8 @@ class _HeaderPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
       child: Container(
         height: 32,
         padding: const EdgeInsets.only(left: 14, right: 10),

@@ -23,13 +23,23 @@ abstract class AppSnackbar {
       snackPosition: SnackPosition.BOTTOM,
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       borderRadius: 14,
-      duration: const Duration(seconds: 3),
+      // Includes the slide in, so this is 1s of sitting still.
+      duration: const Duration(milliseconds: 1350),
+      // Time to slide in and out; GetX's default is a full second each way.
+      animationDuration: const Duration(milliseconds: 350),
       isDismissible: true,
     );
   }
 
   static void error(String message) => show('Error', message, isError: true);
   static void success(String message) => show('Done', message);
+
+  /// [saved], held back until a form's success tick has played and the form is
+  /// closing — shown at once it would cover the save button.
+  static void savedAfterForm(String onlineMessage) => Future<void>.delayed(
+        const Duration(milliseconds: 900),
+        () => saved(onlineMessage),
+      );
 
   /// Success message that reflects sync state.
   ///

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
+import 'motion.dart';
 
 /// Shows a modal bottom sheet with the app's shape and safe-area behaviour.
 ///
@@ -17,6 +18,14 @@ Future<T?> showAppSheet<T>({
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    // Slow enough to be seen: a rise that settles, and a close that
+    // gathers speed.
+    sheetAnimationStyle: AnimationStyle(
+      duration: motion(context, const Duration(milliseconds: 700)),
+      reverseDuration: motion(context, const Duration(milliseconds: 500)),
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeOutCubic,
+    ),
     backgroundColor: backgroundColor,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),

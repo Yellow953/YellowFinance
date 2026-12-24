@@ -323,7 +323,7 @@ class BudgetController extends GetxController with AuthScopedController {
         month: target,
       );
       budgets.insert(0, budget);
-      AppSnackbar.saved('Budget added');
+      AppSnackbar.savedAfterForm('Budget added');
       _sync.enqueue(
         () => _budgetRepo.writeBudget(uid, budget),
         label: 'budget',
@@ -355,7 +355,7 @@ class BudgetController extends GetxController with AuthScopedController {
       limitCents: limitCents,
     );
     budgets[idx] = updated.copyWith(pendingSync: true);
-    AppSnackbar.saved('Budget updated');
+    AppSnackbar.savedAfterForm('Budget updated');
     _sync.enqueue(
       () => _budgetRepo.updateBudget(uid, updated),
       label: 'budget',
@@ -410,7 +410,7 @@ class BudgetController extends GetxController with AuthScopedController {
         deadline: deadline,
       );
       goals.insert(0, goal);
-      AppSnackbar.saved('Goal created');
+      AppSnackbar.savedAfterForm('Goal created');
       _sync.enqueue(
         () => _goalRepo.writeGoal(uid, goal),
         label: 'goal',
@@ -444,7 +444,7 @@ class BudgetController extends GetxController with AuthScopedController {
       clearDeadline: clearDeadline,
     );
     goals[idx] = updated.copyWith(pendingSync: true);
-    AppSnackbar.saved('Goal updated');
+    AppSnackbar.savedAfterForm('Goal updated');
     _sync.enqueue(
       () => _goalRepo.updateGoal(uid, updated),
       label: 'goal',
@@ -474,7 +474,7 @@ class BudgetController extends GetxController with AuthScopedController {
 
     goals[idx] = original.copyWith(savedCents: next, pendingSync: true);
     final reached = !original.isComplete && next >= original.targetCents;
-    AppSnackbar.saved(
+    AppSnackbar.savedAfterForm(
       reached
           ? '🎉 ${original.title} reached!'
           : (withdraw ? 'Withdrawn' : 'Contribution added'),

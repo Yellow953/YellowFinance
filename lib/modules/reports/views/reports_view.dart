@@ -1,6 +1,8 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../../shared/widgets/motion.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_text_styles.dart';
@@ -474,17 +476,11 @@ class _MiniBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: Stack(
-        children: [
-          Container(height: 6, color: AppColors.background),
-          FractionallySizedBox(
-            widthFactor: ratio.clamp(0.0, 1.0),
-            child: Container(height: 6, color: color),
-          ),
-        ],
-      ),
+    return AnimatedBar(
+      ratio: ratio,
+      color: color,
+      background: AppColors.background,
+      height: 6,
     );
   }
 }
@@ -1057,16 +1053,10 @@ class _SportsSummaryCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: frac.toDouble(),
-                              minHeight: 8,
-                              backgroundColor: AppColors.background,
-                              valueColor:
-                                  const AlwaysStoppedAnimation<Color>(
-                                      AppColors.primary),
-                            ),
+                          child: AnimatedBar(
+                            ratio: frac.toDouble(),
+                            color: AppColors.primary,
+                            background: AppColors.background,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -1232,118 +1222,122 @@ class _BarChartCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.border),
       ),
-      child: BarChart(
-        BarChartData(
-          maxY: maxVal == 0 ? 100 : maxVal * 1.25,
-          barTouchData: BarTouchData(
-            enabled: true,
-            touchCallback: (event, response) {
-              if (event is FlTapUpEvent &&
-                  response != null &&
-                  response.spot != null) {
-                final idx = response.spot!.touchedBarGroupIndex;
-                if (idx >= 0 && idx < totals.length) {
-                  controller.setSelectedMonth(totals[idx].month);
-                }
-              }
-            },
-            touchTooltipData: BarTouchTooltipData(
-              getTooltipColor: (_) => AppColors.dark,
-              getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                final t = totals[groupIndex];
-                final label = rodIndex == 0 ? 'Income' : 'Expense';
-                final cents =
-                    rodIndex == 0 ? t.incomeCents : t.expenseCents;
-                return BarTooltipItem(
-                  '$label\n${hidden ? '••••' : Formatters.currency(cents)}',
-                  const TextStyle(
-                    color: AppColors.surface,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                );
-              },
-            ),
-          ),
-          titlesData: FlTitlesData(
-            leftTitles:
-                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            rightTitles:
-                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            topTitles:
-                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 28,
-                getTitlesWidget: (value, _) {
-                  final idx = value.toInt();
-                  if (idx < 0 || idx >= totals.length) {
-                    return const SizedBox.shrink();
+      child: GrowIn(
+        builder: (context, grow) => BarChart(
+          BarChartData(
+            maxY: maxVal == 0 ? 100 : maxVal * 1.25,
+            barTouchData: BarTouchData(
+              enabled: true,
+              touchCallback: (event, response) {
+                if (event is FlTapUpEvent &&
+                    response != null &&
+                    response.spot != null) {
+                  final idx = response.spot!.touchedBarGroupIndex;
+                  if (idx >= 0 && idx < totals.length) {
+                    controller.setSelectedMonth(totals[idx].month);
                   }
-                  final m = totals[idx].month;
-                  final isSelected =
-                      m.year == selected.year && m.month == selected.month;
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      _monthAbbr(m),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: isSelected
-                            ? FontWeight.w700
-                            : FontWeight.w400,
-                        color: isSelected
-                            ? AppColors.textPrimary
-                            : AppColors.textMuted,
-                      ),
+                }
+              },
+              touchTooltipData: BarTouchTooltipData(
+                getTooltipColor: (_) => AppColors.dark,
+                getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                  final t = totals[groupIndex];
+                  final label = rodIndex == 0 ? 'Income' : 'Expense';
+                  final cents =
+                      rodIndex == 0 ? t.incomeCents : t.expenseCents;
+                  return BarTooltipItem(
+                    '$label\n${hidden ? '••••' : Formatters.currency(cents)}',
+                    const TextStyle(
+                      color: AppColors.surface,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
                     ),
                   );
                 },
               ),
             ),
-          ),
-          gridData: FlGridData(
-            show: true,
-            drawVerticalLine: false,
-            horizontalInterval: maxVal == 0 ? 50 : maxVal * 1.25 / 4,
-            getDrawingHorizontalLine: (_) => const FlLine(
-              color: AppColors.border,
-              strokeWidth: 1,
-              dashArray: [4, 4],
+            titlesData: FlTitlesData(
+              leftTitles:
+                  const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+              rightTitles:
+                  const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+              topTitles:
+                  const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+              bottomTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 28,
+                  getTitlesWidget: (value, _) {
+                    final idx = value.toInt();
+                    if (idx < 0 || idx >= totals.length) {
+                      return const SizedBox.shrink();
+                    }
+                    final m = totals[idx].month;
+                    final isSelected =
+                        m.year == selected.year && m.month == selected.month;
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        _monthAbbr(m),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                          color: isSelected
+                              ? AppColors.textPrimary
+                              : AppColors.textMuted,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
             ),
+            gridData: FlGridData(
+              show: true,
+              drawVerticalLine: false,
+              horizontalInterval: maxVal == 0 ? 50 : maxVal * 1.25 / 4,
+              getDrawingHorizontalLine: (_) => const FlLine(
+                color: AppColors.border,
+                strokeWidth: 1,
+                dashArray: [4, 4],
+              ),
+            ),
+            borderData: FlBorderData(show: false),
+            barGroups: List.generate(totals.length, (i) {
+              final t = totals[i];
+              final m = t.month;
+              final isSelected =
+                  m.year == selected.year && m.month == selected.month;
+              final opacity = isSelected ? 1.0 : 0.35;
+              return BarChartGroupData(
+                x: i,
+                groupVertically: false,
+                barRods: [
+                  BarChartRodData(
+                    toY: t.incomeCents / 100 * grow,
+                    color: AppColors.success.withValues(alpha: opacity),
+                    width: 12,
+                    borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(6)),
+                  ),
+                  BarChartRodData(
+                    toY: t.expenseCents / 100 * grow,
+                    color: AppColors.danger.withValues(alpha: opacity),
+                    width: 12,
+                    borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(6)),
+                  ),
+                ],
+                barsSpace: 4,
+              );
+            }),
           ),
-          borderData: FlBorderData(show: false),
-          barGroups: List.generate(totals.length, (i) {
-            final t = totals[i];
-            final m = t.month;
-            final isSelected =
-                m.year == selected.year && m.month == selected.month;
-            final opacity = isSelected ? 1.0 : 0.35;
-            return BarChartGroupData(
-              x: i,
-              groupVertically: false,
-              barRods: [
-                BarChartRodData(
-                  toY: t.incomeCents / 100,
-                  color: AppColors.success.withValues(alpha: opacity),
-                  width: 12,
-                  borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(6)),
-                ),
-                BarChartRodData(
-                  toY: t.expenseCents / 100,
-                  color: AppColors.danger.withValues(alpha: opacity),
-                  width: 12,
-                  borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(6)),
-                ),
-              ],
-              barsSpace: 4,
-            );
-          }),
+          // The entrance drives the frames itself; easing on top would lag.
+          duration: motion(
+              context, Duration(milliseconds: grow < 1 ? 0 : 200)),
         ),
-        duration: const Duration(milliseconds: 200),
       ),
     );
   }
@@ -1441,35 +1435,52 @@ class _PieChartCard extends StatelessWidget {
               return Stack(
                 alignment: Alignment.center,
                 children: [
-                  PieChart(
-                    PieChartData(
-                      sectionsSpace: 3,
-                      centerSpaceRadius: 60,
-                      pieTouchData: PieTouchData(
-                        touchCallback: (event, response) {
-                          if (event is FlTapUpEvent) {
-                            final idx = response?.touchedSection
-                                    ?.touchedSectionIndex ??
-                                -1;
-                            controller.touchedPieIndex.value =
-                                idx == controller.touchedPieIndex.value
-                                    ? -1
-                                    : idx;
-                          }
-                        },
+                  GrowIn(
+                    builder: (context, grow) => PieChart(
+                      PieChartData(
+                        startDegreeOffset: -90,
+                        sectionsSpace: 3,
+                        centerSpaceRadius: 60,
+                        pieTouchData: PieTouchData(
+                          touchCallback: (event, response) {
+                            if (event is FlTapUpEvent) {
+                              HapticFeedback.selectionClick();
+                              final idx = response?.touchedSection
+                                      ?.touchedSectionIndex ??
+                                  -1;
+                              controller.touchedPieIndex.value =
+                                  idx == controller.touchedPieIndex.value
+                                      ? -1
+                                      : idx;
+                            }
+                          },
+                        ),
+                        sections: [
+                          ...List.generate(visibleEntries.length, (i) {
+                            final origIdx = entries
+                                .indexWhere((e) => e.key == visibleEntries[i].key);
+                            return PieChartSectionData(
+                              value: visibleEntries[i].value.toDouble(),
+                              color: _pieColors[origIdx % _pieColors.length],
+                              title: '',
+                              radius: i == touched ? 62 : 50,
+                            );
+                          }),
+                          // Invisible remainder, so the ring sweeps closed.
+                          if (grow < 1 && visibleTotal > 0)
+                            PieChartSectionData(
+                              value: visibleTotal *
+                                  (1 / grow.clamp(0.001, 1.0) - 1),
+                              color: Colors.transparent,
+                              title: '',
+                              radius: 50,
+                            ),
+                        ],
                       ),
-                      sections: List.generate(visibleEntries.length, (i) {
-                        final origIdx = entries
-                            .indexWhere((e) => e.key == visibleEntries[i].key);
-                        return PieChartSectionData(
-                          value: visibleEntries[i].value.toDouble(),
-                          color: _pieColors[origIdx % _pieColors.length],
-                          title: '',
-                          radius: i == touched ? 58 : 50,
-                        );
-                      }),
+                      duration: motion(
+                          context, Duration(milliseconds: grow < 1 ? 0 : 300)),
+                      curve: Curves.easeOutBack,
                     ),
-                    duration: const Duration(milliseconds: 200),
                   ),
                   Column(
                     mainAxisSize: MainAxisSize.min,

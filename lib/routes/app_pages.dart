@@ -83,6 +83,10 @@ abstract class AppPages {
       page: () => const AddTransactionView(),
       binding: TransactionBinding(),
       middlewares: [AuthMiddleware()],
+      // Rises and drops like the other add forms, which are sheets.
+      transition: Transition.downToUp,
+      transitionDuration: const Duration(milliseconds: 600),
+      curve: Curves.easeOutCubic,
     ),
     GetPage(
       name: AppRoutes.REPORTS,

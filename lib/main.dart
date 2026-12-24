@@ -142,7 +142,7 @@ class YellowFinanceApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       initialRoute: initialRoute,
       getPages: AppPages.routes,
-      defaultTransition: Transition.fadeIn,
+      defaultTransition: Transition.noTransition,
       builder: (context, child) =>
           AppLockGate(child: _OfflineBannerOverlay(child: child!)),
     );

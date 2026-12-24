@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../../shared/widgets/motion.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
@@ -10,6 +11,7 @@ import '../../../core/utils/safe_insets.dart';
 import '../../../data/models/budget_model.dart';
 import '../../../data/models/goal_model.dart';
 import '../../../shared/widgets/app_bottom_sheet.dart';
+import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../controllers/budget_controller.dart';
@@ -245,6 +247,7 @@ class _BudgetsTab extends StatelessWidget {
               const SizedBox(height: 12),
               for (final p in expenses)
                 _BudgetCard(
+                  key: ValueKey(p.budget.id),
                   progress: p,
                   controller: controller,
                   hide: hide,
@@ -256,6 +259,7 @@ class _BudgetsTab extends StatelessWidget {
               const SizedBox(height: 12),
               for (final p in incomes)
                 _BudgetCard(
+                  key: ValueKey(p.budget.id),
                   progress: p,
                   controller: controller,
                   hide: hide,
@@ -340,6 +344,7 @@ class _BudgetCard extends StatelessWidget {
   final bool hide;
 
   const _BudgetCard({
+    super.key,
     required this.progress,
     required this.controller,
     required this.hide,
@@ -362,21 +367,10 @@ class _BudgetCard extends StatelessWidget {
       color = ratio >= 1 ? AppColors.success : AppColors.primary;
     }
 
-    return Dismissible(
-      key: ValueKey(budget.id),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        alignment: Alignment.centerRight,
-        margin: const EdgeInsets.only(bottom: 10),
-        decoration: BoxDecoration(
-          color: AppColors.danger,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        padding: const EdgeInsets.only(right: 20),
-        child: const Icon(Icons.delete_outline_rounded,
-            color: AppColors.surface),
-      ),
-      confirmDismiss: (_) => Get.dialog<bool>(
+    return SwipeToDelete(
+      itemKey: ValueKey(budget.id),
+      margin: const EdgeInsets.only(bottom: 10),
+      confirm: () => Get.dialog<bool>(
         AlertDialog(
           title: const Text('Delete budget?'),
           content: Text('The limit on ${budget.label} will be removed.'),
@@ -393,8 +387,8 @@ class _BudgetCard extends StatelessWidget {
           ],
         ),
       ),
-      onDismissed: (_) => controller.deleteBudget(budget.id),
-      child: GestureDetector(
+      onDelete: () => controller.deleteBudget(budget.id),
+      child: Pressable(
         onTap: () =>
             showBudgetSheet(context, controller, existing: budget),
         child: Container(
@@ -450,7 +444,7 @@ class _BudgetCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              _ProgressBar(
+              AnimatedBar(
                 ratio: ratio.clamp(0.0, 1.0),
                 color: color,
                 // A lifted white rather than the page colour — the track has to
@@ -531,7 +525,12 @@ class _GoalsTab extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(20, 20, 20, 40 + context.bottomInset),
         children: [
           for (final g in goals)
-            _GoalCard(goal: g, controller: controller, hide: hide),
+            _GoalCard(
+              key: ValueKey(g.id),
+              goal: g,
+              controller: controller,
+              hide: hide,
+            ),
         ],
       );
     });
@@ -544,6 +543,7 @@ class _GoalCard extends StatelessWidget {
   final bool hide;
 
   const _GoalCard({
+    super.key,
     required this.goal,
     required this.controller,
     required this.hide,
@@ -553,21 +553,10 @@ class _GoalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = goal.isComplete ? AppColors.success : AppColors.primary;
 
-    return Dismissible(
-      key: ValueKey(goal.id),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        alignment: Alignment.centerRight,
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          color: AppColors.danger,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        padding: const EdgeInsets.only(right: 20),
-        child: const Icon(Icons.delete_outline_rounded,
-            color: AppColors.surface),
-      ),
-      confirmDismiss: (_) => Get.dialog<bool>(
+    return SwipeToDelete(
+      itemKey: ValueKey(goal.id),
+      margin: const EdgeInsets.only(bottom: 12),
+      confirm: () => Get.dialog<bool>(
         AlertDialog(
           title: const Text('Delete goal?'),
           content: Text('${goal.title} and its saved total will be removed.'),
@@ -584,161 +573,165 @@ class _GoalCard extends StatelessWidget {
           ],
         ),
       ),
-      onDismissed: (_) => controller.deleteGoal(goal.id),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: goal.isComplete
-                        ? AppColors.success.withValues(alpha: 0.14)
-                        : AppColors.background,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(
-                    goal.isComplete
-                        ? Icons.check_circle_rounded
-                        : Icons.savings_outlined,
-                    size: 19,
-                    color:
-                        goal.isComplete ? AppColors.success : AppColors.dark,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        goal.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      if (goal.deadline != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          _deadlineLabel(goal.deadline!),
-                          style: const TextStyle(
-                              fontSize: 12, color: AppColors.textMuted),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () =>
-                      showGoalSheet(context, controller, existing: goal),
-                  child: const Padding(
-                    padding: EdgeInsets.all(4),
-                    child: Icon(Icons.edit_outlined,
-                        size: 17, color: AppColors.textMuted),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  hide ? '••••••' : Formatters.currency(goal.savedCents),
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.5,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  hide
-                      ? 'of ••••'
-                      : 'of ${Formatters.currency(goal.targetCents)}',
-                  style: const TextStyle(
-                      fontSize: 13, color: AppColors.textMuted),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _ProgressBar(
-              ratio: goal.progress,
-              color: color,
-              background: AppColors.background,
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Text(
-                  '${(goal.progress * 100).round()}%',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: color,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  goal.isComplete
-                      ? 'Goal reached 🎉'
-                      : hide
-                          ? '•••• to go'
-                          : '${Formatters.currency(goal.remainingCents)} to go',
-                  style: const TextStyle(
-                      fontSize: 12, color: AppColors.textMuted),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: _GoalActionButton(
-                    label: 'Add money',
-                    filled: true,
-                    onTap: () => showContributeSheet(
-                      context,
-                      controller,
-                      goal,
-                      withdraw: false,
+      onDelete: () => controller.deleteGoal(goal.id),
+      child: CelebrateOn<bool>(
+        value: goal.isComplete,
+        when: (before, after) => !before && after,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: goal.isComplete
+                          ? AppColors.success.withValues(alpha: 0.14)
+                          : AppColors.background,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      goal.isComplete
+                          ? Icons.check_circle_rounded
+                          : Icons.savings_outlined,
+                      size: 19,
+                      color:
+                          goal.isComplete ? AppColors.success : AppColors.dark,
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _GoalActionButton(
-                    label: 'Withdraw',
-                    filled: false,
-                    onTap: goal.savedCents == 0
-                        ? null
-                        : () => showContributeSheet(
-                              context,
-                              controller,
-                              goal,
-                              withdraw: true,
-                            ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          goal.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        if (goal.deadline != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            _deadlineLabel(goal.deadline!),
+                            style: const TextStyle(
+                                fontSize: 12, color: AppColors.textMuted),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                  GestureDetector(
+                    onTap: () =>
+                        showGoalSheet(context, controller, existing: goal),
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(Icons.edit_outlined,
+                          size: 17, color: AppColors.textMuted),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    hide ? '••••••' : Formatters.currency(goal.savedCents),
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.5,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    hide
+                        ? 'of ••••'
+                        : 'of ${Formatters.currency(goal.targetCents)}',
+                    style: const TextStyle(
+                        fontSize: 13, color: AppColors.textMuted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              AnimatedBar(
+                ratio: goal.progress,
+                color: color,
+                background: AppColors.background,
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Text(
+                    '${(goal.progress * 100).round()}%',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    goal.isComplete
+                        ? 'Goal reached 🎉'
+                        : hide
+                            ? '•••• to go'
+                            : '${Formatters.currency(goal.remainingCents)} to go',
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.textMuted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _GoalActionButton(
+                      label: 'Add money',
+                      filled: true,
+                      onTap: () => showContributeSheet(
+                        context,
+                        controller,
+                        goal,
+                        withdraw: false,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _GoalActionButton(
+                      label: 'Withdraw',
+                      filled: false,
+                      onTap: goal.savedCents == 0
+                          ? null
+                          : () => showContributeSheet(
+                                context,
+                                controller,
+                                goal,
+                                withdraw: true,
+                              ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -771,9 +764,8 @@ class _GoalActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
@@ -801,39 +793,6 @@ class _GoalActionButton extends StatelessWidget {
 }
 
 // ── Shared pieces ───────────────────────────────────────────────────────────
-
-class _ProgressBar extends StatelessWidget {
-  final double ratio;
-  final Color color;
-  final Color background;
-
-  const _ProgressBar({
-    required this.ratio,
-    required this.color,
-    required this.background,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: Stack(
-        children: [
-          Container(height: 8, color: background),
-          FractionallySizedBox(
-            widthFactor: ratio.clamp(0.0, 1.0),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOut,
-              height: 8,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _SectionLabel extends StatelessWidget {
   final String text;
@@ -914,6 +873,7 @@ class _BudgetSheetState extends State<_BudgetSheet> {
 
   String? _error;
   bool _saving = false;
+  bool _saved = false;
 
   bool get _isEdit => widget.existing != null;
 
@@ -1008,7 +968,13 @@ class _BudgetSheetState extends State<_BudgetSheet> {
     // Navigator.pop, not Get.back: the controller shows a snackbar on success,
     // and Get.back() would pop that instead of this sheet — leaving the sheet
     // open and every further tap writing another budget.
-    if (mounted) Navigator.pop(context);
+    if (!mounted) return;
+    setState(() => _saved = true);
+    await successBeat(context);
+    // The user may have dismissed the sheet in the meantime.
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      Navigator.pop(context);
+    }
   }
 
   @override
@@ -1141,6 +1107,7 @@ class _BudgetSheetState extends State<_BudgetSheet> {
             const SizedBox(height: 24),
             _SheetSaveButton(
               label: _isEdit ? 'Save changes' : 'Create budget',
+              saved: _saved,
               onTap: _saving ? null : _save,
             ),
           ],
@@ -1167,6 +1134,7 @@ class _GoalSheetState extends State<_GoalSheet> {
   DateTime? _deadline;
   String? _error;
   bool _saving = false;
+  bool _saved = false;
 
   bool get _isEdit => widget.existing != null;
 
@@ -1246,7 +1214,13 @@ class _GoalSheetState extends State<_GoalSheet> {
       );
     }
     // Navigator.pop, not Get.back — see _BudgetSheetState._save.
-    if (mounted) Navigator.pop(context);
+    if (!mounted) return;
+    setState(() => _saved = true);
+    await successBeat(context);
+    // The user may have dismissed the sheet in the meantime.
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      Navigator.pop(context);
+    }
   }
 
   @override
@@ -1356,6 +1330,7 @@ class _GoalSheetState extends State<_GoalSheet> {
             const SizedBox(height: 24),
             _SheetSaveButton(
               label: _isEdit ? 'Save changes' : 'Create goal',
+              saved: _saved,
               onTap: _saving ? null : _save,
             ),
           ],
@@ -1384,6 +1359,7 @@ class _ContributeSheetState extends State<_ContributeSheet> {
   final _amount = TextEditingController();
   String? _error;
   bool _saving = false;
+  bool _saved = false;
 
   @override
   void dispose() {
@@ -1404,7 +1380,13 @@ class _ContributeSheetState extends State<_ContributeSheet> {
       withdraw: widget.withdraw,
     );
     // Navigator.pop, not Get.back — see _BudgetSheetState._save.
-    if (mounted) Navigator.pop(context);
+    if (!mounted) return;
+    setState(() => _saved = true);
+    await successBeat(context);
+    // The user may have dismissed the sheet in the meantime.
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      Navigator.pop(context);
+    }
   }
 
   @override
@@ -1449,6 +1431,7 @@ class _ContributeSheetState extends State<_ContributeSheet> {
           const SizedBox(height: 24),
           _SheetSaveButton(
             label: widget.withdraw ? 'Withdraw' : 'Add money',
+            saved: _saved,
             onTap: _saving ? null : _save,
           ),
         ],
@@ -1605,35 +1588,22 @@ class _SheetField extends StatelessWidget {
 
 class _SheetSaveButton extends StatelessWidget {
   final String label;
+  final bool saved;
   final VoidCallback? onTap;
 
-  const _SheetSaveButton({required this.label, this.onTap});
+  const _SheetSaveButton({
+    required this.label,
+    required this.saved,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onTap != null;
-    return SizedBox(
-      width: double.infinity,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 15),
-          decoration: BoxDecoration(
-            color: enabled ? AppColors.dark : AppColors.border,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: enabled ? AppColors.surface : AppColors.textMuted,
-              ),
-            ),
-          ),
-        ),
-      ),
+    return AppButton(
+      label: label,
+      backgroundColor: AppColors.dark,
+      isSuccess: saved,
+      onPressed: onTap,
     );
   }
 }

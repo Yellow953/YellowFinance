@@ -184,7 +184,7 @@ class DiaryController extends GetxController with AuthScopedController {
         hasVoice: hasVoice,
       );
       entries.insert(0, entry);
-      AppSnackbar.saved('Entry saved');
+      AppSnackbar.savedAfterForm('Entry saved');
       _sync.enqueue(
         () => _repo.writeEntry(uid, entry),
         label: 'diary entry',
@@ -221,7 +221,7 @@ class DiaryController extends GetxController with AuthScopedController {
     );
     entries[idx] = updated.copyWith(pendingSync: true);
     isSaving.value = false;
-    AppSnackbar.saved('Entry updated');
+    AppSnackbar.savedAfterForm('Entry updated');
     _sync.enqueue(
       () => _repo.updateEntry(uid, updated),
       label: 'diary entry',

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../shared/widgets/motion.dart';
+import '../../../shared/widgets/skeleton.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_text_styles.dart';
 import '../../../core/utils/formatters.dart';
@@ -167,8 +169,11 @@ class _TransactionsViewState extends State<TransactionsView> {
                     final catLabel = _controller.filterCategory.value == 'All'
                         ? ''
                         : ' · ${_controller.filterCategory.value}';
+                    final count = _controller.isLoading.value
+                        ? 'Loading'
+                        : '${_controller.filteredTransactions.length} records';
                     return Text(
-                      '${_controller.filteredTransactions.length} records · $periodLabel$catLabel',
+                      '$count · $periodLabel$catLabel',
                       style: const TextStyle(
                           fontSize: 13, color: AppColors.textMuted),
                     );
@@ -179,6 +184,7 @@ class _TransactionsViewState extends State<TransactionsView> {
                         expenseCents: _controller.filteredExpenseCents.value,
                         balanceCents: _controller.filteredBalanceCents.value,
                         hidden: _authCtrl.hideBalances.value,
+                        loading: _controller.isLoadingTotals.value,
                       )),
                 ],
               ),
@@ -283,12 +289,14 @@ class _TxnSummaryRow extends StatelessWidget {
   final int expenseCents;
   final int balanceCents;
   final bool hidden;
+  final bool loading;
 
   const _TxnSummaryRow({
     required this.incomeCents,
     required this.expenseCents,
     required this.balanceCents,
     required this.hidden,
+    required this.loading,
   });
 
   @override
@@ -301,6 +309,7 @@ class _TxnSummaryRow extends StatelessWidget {
             amount: incomeCents,
             color: AppColors.success,
             hidden: hidden,
+            loading: loading,
           ),
         ),
         const SizedBox(width: 8),
@@ -310,6 +319,7 @@ class _TxnSummaryRow extends StatelessWidget {
             amount: expenseCents,
             color: AppColors.danger,
             hidden: hidden,
+            loading: loading,
           ),
         ),
         const SizedBox(width: 8),
@@ -319,6 +329,7 @@ class _TxnSummaryRow extends StatelessWidget {
             amount: balanceCents,
             color: balanceCents >= 0 ? AppColors.success : AppColors.danger,
             hidden: hidden,
+            loading: loading,
           ),
         ),
       ],
@@ -331,12 +342,14 @@ class _SummaryCell extends StatelessWidget {
   final int amount;
   final Color color;
   final bool hidden;
+  final bool loading;
 
   const _SummaryCell({
     required this.label,
     required this.amount,
     required this.color,
     required this.hidden,
+    required this.loading,
   });
 
   @override
@@ -355,7 +368,14 @@ class _SummaryCell extends StatelessWidget {
             style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
           ),
           const SizedBox(height: 3),
-          Text(
+          if (loading)
+            // Same height as the figure, so the header doesn't jump.
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 2),
+              child: SkeletonBox(width: 64, height: 13, onDark: true),
+            )
+          else
+            Text(
             hidden ? '••••' : Formatters.currency(amount.abs()),
             style: TextStyle(
               fontSize: 14,
@@ -403,6 +423,19 @@ class _TxnDayGroup extends StatelessWidget {
         ),
       );
 
+  /// One row as its own card, the shape every swipeable list shares.
+  Widget _card(Widget child, {Key? key}) => Container(
+        key: key,
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: child,
+      );
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -418,55 +451,24 @@ class _TxnDayGroup extends StatelessWidget {
             ),
           ),
         ),
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            children: [
-              for (var i = 0; i < transactions.length; i++) ...[
-                Dismissible(
-                  key: Key(transactions[i].id),
-                  direction: DismissDirection.endToStart,
-                  background: Container(
-                    alignment: Alignment.centerRight,
-                    decoration: BoxDecoration(
-                      color: AppColors.danger,
-                      borderRadius: BorderRadius.only(
-                        topLeft: i == 0
-                            ? const Radius.circular(12)
-                            : Radius.zero,
-                        topRight: i == 0
-                            ? const Radius.circular(12)
-                            : Radius.zero,
-                        bottomLeft: i == transactions.length - 1
-                            ? const Radius.circular(12)
-                            : Radius.zero,
-                        bottomRight: i == transactions.length - 1
-                            ? const Radius.circular(12)
-                            : Radius.zero,
-                      ),
-                    ),
-                    padding: const EdgeInsets.only(right: 20),
-                    child: const Icon(Icons.delete_outline_rounded,
-                        color: AppColors.surface),
-                  ),
-                  confirmDismiss: (_) => _confirmDelete(context),
-                  onDismissed: (_) => onDelete(transactions[i].id),
-                  child: TransactionTile(
-                    transaction: transactions[i],
-                    hideAmount: hideAmount,
-                  ),
+        for (var i = 0; i < transactions.length; i++)
+          SwipeToDelete(
+            itemKey: Key(transactions[i].id),
+            margin: const EdgeInsets.only(bottom: 10),
+            confirm: () => _confirmDelete(context),
+            onDelete: () => onDelete(transactions[i].id),
+            child: _card(
+              TransactionTile(
+                transaction: transactions[i],
+                hideAmount: hideAmount,
+                onTap: () => Get.toNamed(
+                  AppRoutes.ADD_TRANSACTION,
+                  arguments: transactions[i],
                 ),
-                if (i < transactions.length - 1)
-                  const Divider(height: 1, indent: 72, endIndent: 16),
-              ],
-            ],
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 6),
       ],
     );
   }

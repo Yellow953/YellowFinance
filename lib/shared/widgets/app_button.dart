@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
+import 'motion.dart';
 
 /// Primary full-width button.
 class AppButton extends StatelessWidget {
@@ -8,6 +9,9 @@ class AppButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool isLoading;
   final bool isOutlined;
+
+  /// Shrinks the primary button into a tick to confirm the action landed.
+  final bool isSuccess;
   final Color? backgroundColor;
   final Color? foregroundColor;
   final Widget? leading;
@@ -18,6 +22,7 @@ class AppButton extends StatelessWidget {
     this.onPressed,
     this.isLoading = false,
     this.isOutlined = false,
+    this.isSuccess = false,
     this.backgroundColor,
     this.foregroundColor,
     this.leading,
@@ -37,6 +42,7 @@ class AppButton extends StatelessWidget {
     return _PrimaryAppButton(
       label: label,
       isLoading: isLoading,
+      isSuccess: isSuccess,
       onPressed: onPressed,
       backgroundColor: backgroundColor,
       foregroundColor: foregroundColor,
@@ -49,6 +55,7 @@ class AppButton extends StatelessWidget {
 class _PrimaryAppButton extends StatelessWidget {
   final String label;
   final bool isLoading;
+  final bool isSuccess;
   final VoidCallback? onPressed;
   final Color? backgroundColor;
   final Color? foregroundColor;
@@ -56,6 +63,7 @@ class _PrimaryAppButton extends StatelessWidget {
   const _PrimaryAppButton({
     required this.label,
     required this.isLoading,
+    required this.isSuccess,
     this.onPressed,
     this.backgroundColor,
     this.foregroundColor,
@@ -65,43 +73,63 @@ class _PrimaryAppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = backgroundColor ?? AppColors.dark;
     final fg = foregroundColor ?? AppColors.surface;
-    final disabled = isLoading || onPressed == null;
+    final disabled = !isSuccess && (isLoading || onPressed == null);
 
     return SizedBox(
       height: 54,
       width: double.infinity,
-      child: GestureDetector(
-        onTap: disabled ? null : onPressed,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          decoration: BoxDecoration(
-            color: disabled ? AppColors.dark.withValues(alpha: 0.5) : bg,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: backgroundColor != null
-                  ? Colors.transparent
-                  : AppColors.primary.withValues(alpha: 0.35),
-              width: 1.5,
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (isLoading)
-                const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.primary,
-                  ),
-                )
-              else
-                Text(
-                  label,
-                  style: AppTextStyles.labelMedium.copyWith(color: fg),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Center(
+          child: Pressable(
+            onTap: disabled || isSuccess ? null : onPressed,
+            child: AnimatedContainer(
+              duration: motion(context, const Duration(milliseconds: 250)),
+              curve: Curves.easeOutCubic,
+              width: isSuccess ? 54 : constraints.maxWidth,
+              height: 54,
+              clipBehavior: Clip.hardEdge,
+              decoration: BoxDecoration(
+                color: isSuccess
+                    ? AppColors.success
+                    : disabled
+                        ? AppColors.dark.withValues(alpha: 0.5)
+                        : bg,
+                borderRadius: BorderRadius.circular(isSuccess ? 27 : 14),
+                border: Border.all(
+                  color: backgroundColor != null || isSuccess
+                      ? Colors.transparent
+                      : AppColors.primary.withValues(alpha: 0.35),
+                  width: 1.5,
                 ),
-            ],
+              ),
+              alignment: Alignment.center,
+              child: isSuccess
+                  ? TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: 1),
+                      duration:
+                          motion(context, const Duration(milliseconds: 400)),
+                      curve: const Interval(0.3, 1, curve: Curves.easeOut),
+                      builder: (_, t, _) => CustomPaint(
+                        size: const Size.square(30),
+                        painter: CheckPainter(t),
+                      ),
+                    )
+                  : isLoading
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.primary,
+                          ),
+                        )
+                      : Text(
+                          label,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: AppTextStyles.labelMedium.copyWith(color: fg),
+                        ),
+            ),
           ),
         ),
       ),

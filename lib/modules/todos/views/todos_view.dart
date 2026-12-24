@@ -1,10 +1,15 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../shared/widgets/motion.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_text_styles.dart';
 import '../../../core/utils/safe_insets.dart';
 import '../../../data/models/todo_model.dart';
 import '../../../shared/widgets/app_bottom_sheet.dart';
+import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/nav_bar.dart';
 import '../../../shared/widgets/sync_dot.dart';
@@ -40,6 +45,14 @@ class _TodosViewState extends State<TodosView> {
   }
 
   @override
+  void dispose() {
+    // The controller outlives this screen; the next visit starts fresh.
+    // Deferred, as state can't change while the tree is being torn down.
+    scheduleMicrotask(_ctrl.resetView);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final ctrl = _ctrl;
 
@@ -52,11 +65,15 @@ class _TodosViewState extends State<TodosView> {
           if (i != 1) Get.offNamed(AppNavBar.routes[i]);
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.dark,
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: AppColors.dark,
+        foregroundColor: AppColors.surface,
+        elevation: 2,
+        shape: const StadiumBorder(),
         onPressed: () => _showAddSheet(context, ctrl),
-        child: const Icon(Icons.add_rounded),
+        icon: const Icon(Icons.add_rounded, color: AppColors.primary),
+        label: const Text('New task',
+            style: TextStyle(fontWeight: FontWeight.w600)),
       ),
       body: SafeArea(
         bottom: false,
@@ -70,63 +87,51 @@ class _TodosViewState extends State<TodosView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      const Text(
-                        'Tasks',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.surface,
-                          letterSpacing: -0.5,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _todayLabel(),
+                              style: const TextStyle(
+                                  fontSize: 13, color: AppColors.textMuted),
+                            ),
+                            const SizedBox(height: 2),
+                            const Text(
+                              'Tasks',
+                              style: TextStyle(
+                                fontSize: 30,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.surface,
+                                letterSpacing: -0.8,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       _ViewModeToggle(ctrl: ctrl),
                     ],
                   ),
-                  // Filter chips — list mode only
+                  // Today's progress and filters — list mode only
                   Obx(() {
                     if (ctrl.viewMode.value != 'list') {
                       return const SizedBox.shrink();
                     }
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 14),
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: TodoController.filters.map((f) {
-                            final selected = ctrl.filter.value == f;
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: GestureDetector(
-                                onTap: () => ctrl.filter.value = f,
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 150),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 8),
-                                  decoration: BoxDecoration(
-                                    color: selected
-                                        ? AppColors.primary
-                                        : Colors.white
-                                            .withValues(alpha: 0.08),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    f,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: selected
-                                          ? AppColors.dark
-                                          : AppColors.textMuted,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          }).toList(),
+                    return Column(
+                      children: [
+                        const SizedBox(height: 18),
+                        _TodayCard(todos: ctrl.todos.toList()),
+                        _FilterBar(
+                          selected: ctrl.filter.value,
+                          counts: {
+                            for (final f in TodoController.filters)
+                              f: ctrl.todosFor(f).length,
+                          },
+                          onChanged: (f) => ctrl.filter.value = f,
                         ),
-                      ),
+                      ],
                     );
                   }),
                 ],
@@ -156,48 +161,48 @@ class _TodosViewState extends State<TodosView> {
                   }
                   final items = ctrl.filteredTodos;
                   if (items.isEmpty) {
-                    return Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 56,
-                            height: 56,
-                            decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: const Icon(
-                              Icons.check_circle_outline_rounded,
-                              color: AppColors.textMuted,
-                              size: 28,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            ctrl.filter.value == 'Done'
-                                ? 'No completed tasks'
-                                : 'No tasks here',
-                            style: AppTextStyles.bodyMedium,
-                          ),
-                        ],
-                      ),
-                    );
+                    return _EmptyList(done: ctrl.filter.value == 'Done');
                   }
+                  // A heading (String) followed by its tasks, for each group.
+                  final entries = _grouped(items);
                   return RefreshIndicator(
                     color: AppColors.primary,
                     onRefresh: ctrl.refresh,
                     child: ListView.builder(
                       padding: EdgeInsets.fromLTRB(
-                          20, 20, 20, 100 + AppNavBar.overlap(context)),
-                      itemCount: items.length,
-                      itemBuilder: (_, i) => _TodoTile(
-                        todo: items[i],
-                        onToggle: () => ctrl.toggleComplete(items[i].id),
-                        onDelete: () => ctrl.deleteTodo(items[i].id),
-                        onEdit: () => _showEditSheet(context, items[i]),
-                      ),
+                          20, 20, 20, 110 + AppNavBar.overlap(context)),
+                      itemCount: entries.length,
+                      // Keeps a row's animation with its task when rows above
+                      // it are removed.
+                      findChildIndexCallback: (key) {
+                        final i =
+                            entries.indexWhere((e) => _entryKey(e) == key);
+                        return i < 0 ? null : i;
+                      },
+                      itemBuilder: (_, i) {
+                        final entry = entries[i];
+                        if (entry is! TodoModel) {
+                          return _GroupHeader(
+                            key: _entryKey(entry),
+                            title: entry as String,
+                            count: entries
+                                .skip(i + 1)
+                                .takeWhile((e) => e is TodoModel)
+                                .length,
+                          );
+                        }
+                        return _TodoTile(
+                          key: _entryKey(entry),
+                          // A dated recurring task just moves to its next date.
+                          leavesOnToggle:
+                              entry.recurrence == Recurrence.none ||
+                                  entry.dueDate == null,
+                          todo: entry,
+                          onToggle: () => ctrl.toggleComplete(entry.id),
+                          onDelete: () => ctrl.deleteTodo(entry.id),
+                          onEdit: () => _showEditSheet(context, entry),
+                        );
+                      },
                     ),
                   );
                 }),
@@ -224,6 +229,345 @@ class _TodosViewState extends State<TodosView> {
   }
 }
 
+// ── Grouping ───────────────────────────────────────────────────────────────
+
+/// [items] as a flat list of headings and tasks, earliest due first.
+List<Object> _grouped(List<TodoModel> items) {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final groups = <String, List<TodoModel>>{
+    'Overdue': [],
+    'Today': [],
+    'Upcoming': [],
+    'No date': [],
+    'Done': [],
+  };
+  for (final todo in items) {
+    final due = todo.dueDate;
+    final String group;
+    if (todo.isCompleted) {
+      group = 'Done';
+    } else if (due == null) {
+      group = 'No date';
+    } else {
+      final day = DateTime(due.year, due.month, due.day);
+      group = day.isBefore(today)
+          ? 'Overdue'
+          : day == today
+              ? 'Today'
+              : 'Upcoming';
+    }
+    groups[group]!.add(todo);
+  }
+  for (final name in ['Overdue', 'Today', 'Upcoming']) {
+    groups[name]!.sort((a, b) => a.dueDate!.compareTo(b.dueDate!));
+  }
+  return [
+    for (final group in groups.entries)
+      if (group.value.isNotEmpty) ...[group.key, ...group.value],
+  ];
+}
+
+Key _entryKey(Object entry) =>
+    ValueKey(entry is TodoModel ? entry.id : 'group:$entry');
+
+class _GroupHeader extends StatelessWidget {
+  final String title;
+  final int count;
+
+  const _GroupHeader({super.key, required this.title, required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    final overdue = title == 'Overdue';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 6, 4, 10),
+      child: Row(
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: overdue ? AppColors.danger : AppColors.textPrimary,
+              letterSpacing: -0.2,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '$count',
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Header pieces ──────────────────────────────────────────────────────────
+
+String _todayLabel() {
+  const days = [
+    'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
+    'Sunday',
+  ];
+  final now = DateTime.now();
+  return '${days[now.weekday - 1]}, ${now.day} ${_kMonthNames[now.month - 1]}';
+}
+
+/// How much of today's list is done, as a ring and a sentence.
+class _TodayCard extends StatelessWidget {
+  final List<TodoModel> todos;
+
+  const _TodayCard({required this.todos});
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    var total = 0;
+    var done = 0;
+    var overdue = 0;
+    for (final todo in todos) {
+      final due = todo.dueDate;
+      if (due == null) continue;
+      final day = DateTime(due.year, due.month, due.day);
+      if (day == today) {
+        total++;
+        if (todo.isCompleted) done++;
+      } else if (day.isBefore(today) && !todo.isCompleted) {
+        overdue++;
+      }
+    }
+
+    // With nothing due there's no progress to measure, and 0% would read as
+    // falling behind. Overdue tasks have their own heading in the list.
+    if (total == 0) return const SizedBox.shrink();
+
+    final title = done == total
+        ? 'All done for today'
+        : '$done of $total done today';
+    final subtitle = overdue > 0
+        ? '$overdue overdue'
+        : total > done
+            ? '${total - done} to go'
+            : 'You are on top of it';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          TweenAnimationBuilder<double>(
+            tween: Tween(end: done / total),
+            duration: motion(context, const Duration(milliseconds: 700)),
+            curve: Curves.easeOutCubic,
+            builder: (_, value, _) => SizedBox(
+              width: 52,
+              height: 52,
+              child: CustomPaint(
+                painter: _RingPainter(value),
+                child: Center(
+                  child: Text(
+                    '${(value * 100).round()}%',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.surface,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.surface,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color:
+                        overdue > 0 ? AppColors.danger : AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  final double progress;
+
+  const _RingPainter(this.progress);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(3);
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(rect, 0, math.pi * 2, false,
+        stroke..color = AppColors.surface.withValues(alpha: 0.12));
+    if (progress > 0) {
+      canvas.drawArc(rect, -math.pi / 2, math.pi * 2 * progress, false,
+          stroke..color = AppColors.primary);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.progress != progress;
+}
+
+/// Segmented filter with a pill that slides to the selection.
+class _FilterBar extends StatelessWidget {
+  final String selected;
+  final Map<String, int> counts;
+  final ValueChanged<String> onChanged;
+
+  const _FilterBar({
+    required this.selected,
+    required this.counts,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const filters = TodoController.filters;
+    final index = filters.indexOf(selected);
+
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Stack(
+        children: [
+          AnimatedAlign(
+            alignment: Alignment(-1 + 2 * index / (filters.length - 1), 0),
+            duration: motion(context, const Duration(milliseconds: 300)),
+            curve: Curves.easeOutCubic,
+            child: FractionallySizedBox(
+              widthFactor: 1 / filters.length,
+              heightFactor: 1,
+              child: const DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.all(Radius.circular(17)),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final f in filters)
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => onChanged(f),
+                    behavior: HitTestBehavior.opaque,
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text.rich(
+                          TextSpan(
+                            text: f,
+                            children: [
+                              if (counts[f]! > 0)
+                                TextSpan(
+                                  text: ' ${counts[f]}',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w400),
+                                ),
+                            ],
+                          ),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: f == selected
+                                ? AppColors.dark
+                                : AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyList extends StatelessWidget {
+  final bool done;
+
+  const _EmptyList({required this.done});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.done_all_rounded,
+                color: AppColors.primary, size: 32),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            done ? 'Nothing finished yet' : 'All clear',
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            done ? 'Completed tasks land here' : 'Add a task when you need one',
+            style: AppTextStyles.bodyMedium,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // ── Todo tile ──────────────────────────────────────────────────────────────
 
 class _TodoTile extends StatelessWidget {
@@ -232,7 +576,12 @@ class _TodoTile extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onEdit;
 
+  /// Whether toggling moves the task out of the list it's shown in.
+  final bool leavesOnToggle;
+
   const _TodoTile({
+    super.key,
+    this.leavesOnToggle = false,
     required this.todo,
     required this.onToggle,
     required this.onDelete,
@@ -295,212 +644,187 @@ class _TodoTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = _dueDateLabel();
     final overdue = _isOverdue;
+    final metaColor = overdue
+        ? AppColors.danger
+        : (label?.startsWith('Today') ?? false)
+            ? AppColors.textPrimary
+            : AppColors.textMuted;
 
-    return Dismissible(
-      key: Key(todo.id),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        alignment: Alignment.centerRight,
+    return CompletionAnimator(
+      completed: todo.isCompleted,
+      leaves: leavesOnToggle,
+      onToggle: onToggle,
+      builder: (context, check, strike, toggle) => SwipeToDelete(
+        itemKey: Key(todo.id),
         margin: const EdgeInsets.only(bottom: 10),
-        decoration: BoxDecoration(
-          color: AppColors.danger,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        padding: const EdgeInsets.only(right: 20),
-        child: const Icon(Icons.delete_outline_rounded,
-            color: AppColors.surface),
-      ),
-      confirmDismiss: (_) => Get.dialog<bool>(
-        AlertDialog(
-          title: const Text('Delete task?'),
-          content: const Text('This action cannot be undone.'),
-          actions: [
-            TextButton(
-              onPressed: () => Get.back(result: false),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Get.back(result: true),
-              child: const Text('Delete',
-                  style: TextStyle(color: AppColors.danger)),
-            ),
-          ],
-        ),
-      ),
-      onDismissed: (_) => onDelete(),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // Checkbox
-            GestureDetector(
-              onTap: onToggle,
-              behavior: HitTestBehavior.opaque,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: todo.isCompleted
-                        ? AppColors.success
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: todo.isCompleted
-                          ? AppColors.success
-                          : AppColors.border,
-                      width: 1.5,
-                    ),
-                  ),
-                  child: todo.isCompleted
-                      ? const Icon(Icons.check_rounded,
-                          size: 14, color: AppColors.surface)
-                      : null,
-                ),
+  confirm: () => Get.dialog<bool>(
+          AlertDialog(
+            title: const Text('Delete task?'),
+            content: const Text('This action cannot be undone.'),
+            actions: [
+              TextButton(
+                onPressed: () => Get.back(result: false),
+                child: const Text('Cancel'),
               ),
-            ),
-
-            // Content — tap to edit
-            Expanded(
-              child: GestureDetector(
-                onTap: onEdit,
-                behavior: HitTestBehavior.opaque,
-                child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
+              TextButton(
+                onPressed: () => Get.back(result: true),
+                child: const Text('Delete',
+                    style: TextStyle(color: AppColors.danger)),
+              ),
+            ],
+          ),
+        ),
+        onDelete: () => onDelete(),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              // Content — tap to edit
+              Expanded(
+                child: GestureDetector(
+                  onTap: onEdit,
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 4, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Flexible(
-                          child: Text(
-                            todo.title,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: CustomPaint(
+                                foregroundPainter: StrikePainter(strike),
+                                child: Text(
+                                  todo.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: -0.2,
+                                    color: todo.isCompleted
+                                        ? AppColors.textMuted
+                                        : AppColors.textPrimary,
+                                    decoration: todo.isCompleted
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    decorationColor: AppColors.textMuted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            SyncDot(pending: todo.pendingSync),
+                          ],
+                        ),
+                        if (todo.note.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            todo.note,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: todo.isCompleted
-                                  ? AppColors.textMuted
-                                  : AppColors.textPrimary,
-                              decoration: todo.isCompleted
-                                  ? TextDecoration.lineThrough
-                                  : null,
-                              decorationColor: AppColors.textMuted,
-                            ),
+                            style: const TextStyle(
+                                fontSize: 13, color: AppColors.textMuted),
                           ),
-                        ),
-                        SyncDot(pending: todo.pendingSync),
-                      ],
-                    ),
-                    if (todo.note.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        todo.note,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ],
-                    if (label != null || todo.recurrence != Recurrence.none) ...[
-                      const SizedBox(height: 5),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (label != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: overdue
-                                    ? AppColors.danger.withValues(alpha: 0.1)
-                                    : label == 'Today'
-                                        ? AppColors.primary
-                                            .withValues(alpha: 0.15)
-                                        : AppColors.background,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.calendar_today_rounded,
-                                    size: 10,
-                                    color: overdue
-                                        ? AppColors.danger
-                                        : label == 'Today'
-                                            ? AppColors.dark
-                                            : AppColors.textMuted,
+                        ],
+                        if (label != null ||
+                            todo.recurrence != Recurrence.none) ...[
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              if (label != null) ...[
+                                Icon(Icons.schedule_rounded,
+                                    size: 13, color: metaColor),
+                                const SizedBox(width: 4),
+                                Text(
+                                  label,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: metaColor,
                                   ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    label,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: overdue
-                                          ? AppColors.danger
-                                          : label == 'Today'
-                                              ? AppColors.dark
-                                              : AppColors.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          if (todo.recurrence != Recurrence.none) ...[
-                            if (label != null) const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: AppColors.background,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.repeat_rounded,
-                                    size: 10,
+                                ),
+                                const SizedBox(width: 12),
+                              ],
+                              if (todo.recurrence != Recurrence.none) ...[
+                                const Icon(Icons.repeat_rounded,
+                                    size: 13, color: AppColors.textMuted),
+                                const SizedBox(width: 4),
+                                Text(
+                                  _recurrenceLabel(todo.recurrence),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
                                     color: AppColors.textMuted,
                                   ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    _recurrenceLabel(todo.recurrence),
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                                ),
+                              ],
+                            ],
+                          ),
                         ],
-                      ),
-                    ],
-                  ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
+              _DoneButton(
+                check: check,
+                completed: todo.isCompleted,
+                onTap: toggle,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Empty ring that fills and draws its tick as a task is completed.
+class _DoneButton extends StatelessWidget {
+  final double check;
+  final bool completed;
+  final VoidCallback onTap;
+
+  const _DoneButton({
+    required this.check,
+    required this.completed,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final done = check > 0;
+    return Semantics(
+      button: true,
+      label: completed ? 'Mark not done' : 'Mark done',
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          // A generous target around the circle.
+          padding: const EdgeInsets.all(16),
+          child: Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: done ? AppColors.dark : Colors.transparent,
+              border: Border.all(
+                color: done
+                    ? AppColors.dark
+                    : AppColors.textMuted.withValues(alpha: 0.45),
+                width: 2,
               ),
             ),
-
-            const SizedBox(width: 16),
-          ],
+            child: CustomPaint(
+              painter: CheckPainter(check, color: AppColors.primary),
+            ),
+          ),
         ),
       ),
     );
@@ -602,6 +926,7 @@ class _CalendarView extends StatelessWidget {
           else
             ...dayTasks.map(
               (t) => _TodoTile(
+                key: ValueKey(t.id),
                 todo: t,
                 onToggle: () => ctrl.toggleComplete(t.id),
                 onDelete: () => ctrl.deleteTodo(t.id),
@@ -915,6 +1240,7 @@ class _AddTodoSheetState extends State<_AddTodoSheet> {
   TimeOfDay? _dueTime;
   Recurrence _recurrence = Recurrence.none;
   bool _saving = false;
+  bool _saved = false;
 
   bool get _isEditing => widget.initialTodo != null;
 
@@ -996,6 +1322,7 @@ class _AddTodoSheetState extends State<_AddTodoSheet> {
               _dueDate!.year, _dueDate!.month, _dueDate!.day, t.hour, t.minute)
           : DateTime(_dueDate!.year, _dueDate!.month, _dueDate!.day);
     }
+    var ok = true;
     if (_isEditing) {
       await widget.controller.updateTodo(
         id: widget.initialTodo!.id,
@@ -1005,14 +1332,24 @@ class _AddTodoSheetState extends State<_AddTodoSheet> {
         recurrence: combined != null ? _recurrence : Recurrence.none,
       );
     } else {
-      await widget.controller.addTodo(
+      ok = await widget.controller.addTodo(
         title: _titleCtrl.text,
         note: _noteCtrl.text,
         dueDate: combined,
         recurrence: combined != null ? _recurrence : Recurrence.none,
       );
     }
-    if (mounted) Navigator.pop(context);
+    if (!ok) {
+      if (mounted) Navigator.pop(context);
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _saved = true);
+    await successBeat(context);
+    // The user may have dismissed the sheet in the meantime.
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      Navigator.pop(context);
+    }
   }
 
   String _formatDate(DateTime d) {
@@ -1224,35 +1561,12 @@ class _AddTodoSheetState extends State<_AddTodoSheet> {
             const SizedBox(height: 20),
 
             // Save button
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _saving ? null : _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.dark,
-                  foregroundColor: AppColors.surface,
-                  disabledBackgroundColor: AppColors.border,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  elevation: 0,
-                ),
-                child: _saving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.surface,
-                        ),
-                      )
-                    : Text(
-                        _isEditing ? 'Save Changes' : 'Add Task',
-                        style: const TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w700),
-                      ),
-              ),
+            AppButton(
+              label: _isEditing ? 'Save Changes' : 'Add Task',
+              backgroundColor: AppColors.dark,
+              isLoading: _saving,
+              isSuccess: _saved,
+              onPressed: _save,
             ),
           ],
         ),

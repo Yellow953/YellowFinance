@@ -17,6 +17,7 @@ class TransactionController extends GetxController with AuthScopedController {
   final RxBool isLoading = false.obs;
   final RxBool isSaving = false.obs;
   final RxBool isLoadingMore = false.obs;
+  final RxBool isLoadingTotals = false.obs;
   final RxBool hasMore = true.obs;
 
   DocumentSnapshot? _lastDoc;
@@ -105,6 +106,7 @@ class TransactionController extends GetxController with AuthScopedController {
     filteredBalanceCents.value = 0;
     isLoading.value = false;
     isLoadingMore.value = false;
+    isLoadingTotals.value = false;
     _sync.reportPending('transactions', 0);
   }
 
@@ -240,6 +242,7 @@ class TransactionController extends GetxController with AuthScopedController {
     if (uid == null) return;
 
     final range = _activeDateRange;
+    isLoadingTotals.value = true;
     try {
       final all = await _txnRepo.fetchAllForTotals(
         uid: uid,
@@ -264,6 +267,8 @@ class TransactionController extends GetxController with AuthScopedController {
       filteredBalanceCents.value = income - expense;
     } catch (_) {
       // Silently ignore — totals are best-effort
+    } finally {
+      isLoadingTotals.value = false;
     }
   }
 
@@ -317,17 +322,18 @@ class TransactionController extends GetxController with AuthScopedController {
 
   // ── CRUD ────────────────────────────────────────────────────────────────
 
-  /// Saves a new transaction.
-  Future<void> addTransaction({
+  /// Saves a new transaction locally and queues the write. Returns whether it
+  /// was accepted; closing the form is left to the caller.
+  Future<bool> addTransaction({
     required String amountText,
     String description = '',
     required DateTime date,
   }) async {
     final uid = boundUid;
-    if (uid == null) return;
+    if (uid == null) return false;
 
     final parsed = double.tryParse(amountText.replaceAll(',', ''));
-    if (parsed == null || parsed <= 0) return;
+    if (parsed == null || parsed <= 0) return false;
     final amountCents = (parsed * 100).round();
 
     isSaving.value = true;
@@ -354,9 +360,6 @@ class TransactionController extends GetxController with AuthScopedController {
         description: description,
       );
 
-      Get.back();
-      AppSnackbar.saved('Transaction added');
-
       _sync.enqueue(
         () => _txnRepo.writeTransaction(uid, txn),
         label: 'transaction',
@@ -366,10 +369,64 @@ class TransactionController extends GetxController with AuthScopedController {
           _applyTotalsDelta(txn, add: false);
         },
       );
+      return true;
     } catch (e) {
       AppSnackbar.error('Could not save transaction.');
+      return false;
     } finally {
       isSaving.value = false;
+    }
+  }
+
+  /// Applies the form to [original], locally first, and queues the write.
+  /// Returns whether it was accepted.
+  Future<bool> updateTransaction({
+    required TransactionModel original,
+    required String amountText,
+    String description = '',
+    required DateTime date,
+  }) async {
+    final uid = boundUid;
+    if (uid == null) return false;
+
+    final parsed = double.tryParse(amountText.replaceAll(',', ''));
+    if (parsed == null || parsed <= 0) return false;
+
+    final updated = TransactionModel(
+      id: original.id,
+      type: original.type,
+      amount: (parsed * 100).round(),
+      category: selectedCategory.value,
+      description: description,
+      date: date,
+      createdAt: original.createdAt,
+      pendingSync: true,
+    );
+    _replace(original, updated);
+
+    Get.find<DescriptionHistoryService>().remember(
+      type: updated.type,
+      category: updated.category,
+      description: description,
+    );
+
+    _sync.enqueue(
+      () => _txnRepo.updateTransaction(uid, updated),
+      label: 'transaction',
+      onSynced: () => _markSynced(updated.id),
+      onError: () => _replace(updated, original),
+    );
+    return true;
+  }
+
+  /// Swaps [before] for [after] in the list and totals. Either may fall outside
+  /// the period being shown.
+  void _replace(TransactionModel before, TransactionModel after) {
+    transactions.removeWhere((t) => t.id == before.id);
+    if (_inActiveRange(before.date)) _applyTotalsDelta(before, add: false);
+    if (_inActiveRange(after.date)) {
+      _insertByDate(after);
+      _applyTotalsDelta(after, add: true);
     }
   }
 

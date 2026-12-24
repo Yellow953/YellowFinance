@@ -1,17 +1,23 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../../core/utils/app_snackbar.dart';
+import '../../../shared/widgets/motion.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_text_styles.dart';
 import '../../../core/services/description_history_service.dart';
 import '../../../core/utils/safe_insets.dart';
 import '../../../core/utils/validators.dart';
+import '../../../data/models/transaction_model.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../controllers/transaction_controller.dart';
 
-/// Add transaction screen.
+/// Add transaction screen. Passing a [TransactionModel] as the route argument
+/// edits that transaction instead.
 class AddTransactionView extends StatefulWidget {
   const AddTransactionView({super.key});
 
@@ -25,16 +31,72 @@ class _AddTransactionViewState extends State<AddTransactionView> {
   final _amountCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
   DateTime _selectedDate = DateTime.now();
+  bool _saved = false;
+
+  /// The transaction being edited, or null when adding.
+  TransactionModel? _editing;
+
+  /// The add form's type and category, put back after an edit borrows them.
+  String? _typeBefore;
+  String? _categoryBefore;
+
+  Future<void> _save() async {
+    if (_saved || !_formKey.currentState!.validate()) return;
+    final editing = _editing;
+    final ok = editing == null
+        ? await _controller.addTransaction(
+            amountText: _amountCtrl.text,
+            description: _descCtrl.text.trim(),
+            date: _selectedDate,
+          )
+        : await _controller.updateTransaction(
+            original: editing,
+            amountText: _amountCtrl.text,
+            description: _descCtrl.text.trim(),
+            date: _selectedDate,
+          );
+    if (!ok || !mounted) return;
+    AppSnackbar.savedAfterForm(
+        editing == null ? 'Transaction added' : 'Transaction updated');
+    setState(() => _saved = true);
+    await successBeat(context);
+    // The user may have backed out in the meantime.
+    // Navigator.pop, not Get.back: with a message still on screen, Get.back
+    // closes that instead and leaves the form open.
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      Navigator.pop(context);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    final type = Get.arguments as String?;
-    if (type != null) _controller.setType(type);
+    final argument = Get.arguments;
+    if (argument is String) _controller.setType(argument);
+    if (argument is TransactionModel) {
+      _editing = argument;
+      _typeBefore = _controller.selectedType.value;
+      _categoryBefore = _controller.selectedCategory.value;
+      _controller.selectedType.value = argument.type;
+      _controller.selectedCategory.value = argument.category;
+      _amountCtrl.text = (argument.amount / 100).toStringAsFixed(2);
+      _descCtrl.text = argument.description;
+      _selectedDate = argument.date;
+    }
   }
 
   @override
   void dispose() {
+    if (_editing != null) {
+      final controller = _controller;
+      final type = _typeBefore!;
+      final category = _categoryBefore!;
+      // Deferred: state can't change while the tree is being torn down.
+      scheduleMicrotask(() {
+        controller.selectedType.value = type;
+        controller.selectedCategory.value = category;
+      });
+    }
     _amountCtrl.dispose();
     _descCtrl.dispose();
     super.dispose();
@@ -77,37 +139,50 @@ class _AddTransactionViewState extends State<AddTransactionView> {
                           color: AppColors.primary,
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Icon(Icons.add_rounded,
-                            color: AppColors.dark, size: 26),
+                        child: Icon(
+                            _editing == null
+                                ? Icons.add_rounded
+                                : Icons.edit_rounded,
+                            color: AppColors.dark,
+                            size: 26),
                       ),
                       const SizedBox(width: 14),
-                      const Column(
+                      Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Add Transaction',
-                            style: TextStyle(
+                            _editing == null
+                                ? 'Add Transaction'
+                                : 'Edit Transaction',
+                            style: const TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.w700,
                               color: AppColors.surface,
                               letterSpacing: -0.5,
                             ),
                           ),
-                          SizedBox(height: 4),
+                          const SizedBox(height: 4),
                           Text(
-                            'Record income or expense',
-                            style: TextStyle(
+                            _editing == null
+                                ? 'Record income or expense'
+                                : _editing!.isIncome
+                                    ? 'Income'
+                                    : 'Expense',
+                            style: const TextStyle(
                                 fontSize: 13, color: AppColors.textMuted),
                           ),
                         ],
                       ),
                     ],
                   ),
-                  const SizedBox(height: 20),
-                  Obx(() => _TypeToggle(
-                        selected: _controller.selectedType.value,
-                        onChanged: _controller.setType,
-                      )),
+                  // An expense stays an expense: the type is fixed once saved.
+                  if (_editing == null) ...[
+                    const SizedBox(height: 20),
+                    Obx(() => _TypeToggle(
+                          selected: _controller.selectedType.value,
+                          onChanged: _controller.setType,
+                        )),
+                  ],
                 ],
               ),
             ),
@@ -211,17 +286,12 @@ class _AddTransactionViewState extends State<AddTransactionView> {
                         const SizedBox(height: 36),
 
                         Obx(() => AppButton(
-                              label: 'Save Transaction',
+                              label: _editing == null
+                                  ? 'Save Transaction'
+                                  : 'Save Changes',
                               isLoading: _controller.isSaving.value,
-                              onPressed: () {
-                                if (_formKey.currentState!.validate()) {
-                                  _controller.addTransaction(
-                                    amountText: _amountCtrl.text,
-                                    description: _descCtrl.text.trim(),
-                                    date: _selectedDate,
-                                  );
-                                }
-                              },
+                              isSuccess: _saved,
+                              onPressed: _save,
                             )),
                       ],
                     ),
@@ -246,7 +316,7 @@ class _SuggestionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -400,7 +470,7 @@ class _CategoryGrid extends StatelessWidget {
       child: Row(
         children: items.map((item) {
           final isSelected = selected == item.label;
-          return GestureDetector(
+          return Pressable(
             onTap: () => onChanged(item.label),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),

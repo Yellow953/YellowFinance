@@ -637,13 +637,13 @@ class _SportCategoryGrid extends StatelessWidget {
   });
 
   static const _items = [
+    (label: 'Gym', icon: Icons.sports_mma_rounded),
     (label: 'Push Ups', icon: Icons.fitness_center_rounded),
     (label: 'Pull Ups', icon: Icons.arrow_upward_rounded),
     (label: 'ABS', icon: Icons.accessibility_new_rounded),
     (label: 'Running', icon: Icons.directions_run_rounded),
     (label: 'Walking', icon: Icons.directions_walk_rounded),
     (label: 'Activity', icon: Icons.sports_basketball_rounded),
-    (label: 'Gym', icon: Icons.sports_mma_rounded),
     (label: 'Other', icon: Icons.more_horiz_rounded),
   ];
 
@@ -862,7 +862,7 @@ class _AddRecordSheetState extends State<_AddRecordSheet> {
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(bottom: context.sheetBottomInset),
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -968,6 +968,11 @@ class _AddRecordSheetState extends State<_AddRecordSheet> {
               ),
             ),
 
+            if (_category == 'Gym') ...[
+              const SizedBox(height: 12),
+              _MusclePills(controller: _descCtrl),
+            ],
+
             const SizedBox(height: 20),
 
             // Save button
@@ -1004,6 +1009,73 @@ class _AddRecordSheetState extends State<_AddRecordSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Muscle-group pills that add to or remove from the "+"-separated
+/// description, so one session can name several.
+class _MusclePills extends StatelessWidget {
+  final TextEditingController controller;
+
+  const _MusclePills({required this.controller});
+
+  List<String> _parts(String text) => text
+      .split('+')
+      .map((p) => p.trim())
+      .where((p) => p.isNotEmpty)
+      .toList();
+
+  void _toggle(String muscle) {
+    final parts = _parts(controller.text);
+    if (!parts.remove(muscle)) parts.add(muscle);
+    final text = parts.join(' + ');
+    controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (_, value, _) {
+        final chosen = _parts(value.text).toSet();
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final muscle in AppConstants.gymMuscleGroups)
+              GestureDetector(
+                onTap: () => _toggle(muscle),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: chosen.contains(muscle)
+                        ? AppColors.primary
+                        : AppColors.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: chosen.contains(muscle)
+                          ? AppColors.primary
+                          : AppColors.border,
+                    ),
+                  ),
+                  child: Text(
+                    muscle,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

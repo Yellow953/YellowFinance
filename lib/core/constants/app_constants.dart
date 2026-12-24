@@ -53,14 +53,25 @@ abstract class AppConstants {
 
   // Sport categories
   static const List<String> sportCategories = [
+    'Gym',
     'Push Ups',
     'Pull Ups',
     'ABS',
     'Running',
     'Walking',
     'Activity',
-    'Gym',
     'Other',
+  ];
+
+  /// Quick description picks offered when logging a Gym session.
+  static const List<String> gymMuscleGroups = [
+    'Back',
+    'Biceps',
+    'Triceps',
+    'Legs',
+    'Chest',
+    'Shoulders',
+    'ABS',
   ];
 
   // Input length limits.

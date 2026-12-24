@@ -159,6 +159,36 @@ class _HomeViewState extends State<HomeView> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const _AddButtons(),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _AddButton(
+                            label: 'Add Task',
+                            icon: Icons.task_alt_rounded,
+                            iconColor: AppColors.primary,
+                            dark: false,
+                            onTap: () => Get.toNamed(
+                              AppRoutes.TODOS,
+                              arguments: 'add',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _AddButton(
+                            label: 'Add Sport',
+                            icon: Icons.fitness_center_rounded,
+                            iconColor: AppColors.primary,
+                            dark: false,
+                            onTap: () => Get.toNamed(
+                              AppRoutes.SPORTS,
+                              arguments: 'add',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                     const _BudgetAlert(),
                     const SizedBox(height: 20),
                     Obx(
@@ -635,7 +665,7 @@ class _AddButton extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: Container(
         height: 72,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
           color: dark ? AppColors.dark : AppColors.surface,
           borderRadius: BorderRadius.circular(16),
@@ -652,16 +682,18 @@ class _AddButton extends StatelessWidget {
               ),
               child: Icon(icon, color: iconColor, size: 22),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: dark ? AppColors.surface : AppColors.textPrimary,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: dark ? AppColors.surface : AppColors.textPrimary,
+                  ),
                 ),
               ),
             ),
@@ -852,13 +884,6 @@ class _TasksSection extends StatelessWidget {
               ),
             ],
             const Spacer(),
-            _HeaderPill(
-              label: 'New task',
-              icon: Icons.add_rounded,
-              filled: true,
-              onTap: () => Get.toNamed(AppRoutes.TODOS, arguments: 'add'),
-            ),
-            const SizedBox(width: 8),
             _HeaderPill(
               label: 'See all',
               onTap: () => Get.offNamed(AppRoutes.TODOS),
@@ -1156,23 +1181,12 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-/// Small pill button for section headers.
-///
-/// Outlined white by default; [filled] makes it solid yellow for the one
-/// action in a header that creates something. Dark text either way — yellow
-/// text on the grey sheet is too faint to read.
+/// Small outlined pill button for section headers.
 class _HeaderPill extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
-  final IconData? icon;
-  final bool filled;
 
-  const _HeaderPill({
-    required this.label,
-    required this.onTap,
-    this.icon,
-    this.filled = false,
-  });
+  const _HeaderPill({required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -1181,24 +1195,15 @@ class _HeaderPill extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: Container(
         height: 32,
-        padding: EdgeInsets.only(
-          left: icon != null ? 10 : 14,
-          right: icon != null ? 14 : 10,
-        ),
+        padding: const EdgeInsets.only(left: 14, right: 10),
         decoration: BoxDecoration(
-          color: filled ? AppColors.primary : AppColors.surface,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: filled ? AppColors.primary : AppColors.border,
-          ),
+          border: Border.all(color: AppColors.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[
-              Icon(icon, size: 16, color: AppColors.dark),
-              const SizedBox(width: 4),
-            ],
             Text(
               label,
               style: const TextStyle(
@@ -1207,14 +1212,12 @@ class _HeaderPill extends StatelessWidget {
                 color: AppColors.dark,
               ),
             ),
-            if (icon == null) ...[
-              const SizedBox(width: 2),
-              const Icon(
-                Icons.chevron_right_rounded,
-                size: 16,
-                color: AppColors.dark,
-              ),
-            ],
+            const SizedBox(width: 2),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 16,
+              color: AppColors.dark,
+            ),
           ],
         ),
       ),
